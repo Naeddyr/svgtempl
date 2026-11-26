@@ -270,3 +270,23 @@ class InkscapeProcess:
     def rotate(self, ids: str | list[str] | tuple[str], rot: float) -> None:
         with self.select(ids):
             self.action(Act.ROTATE, str(rot))
+
+    def resize_to(self, id: str, target: str) -> None:
+        qs = self.query()
+        assert (
+            id in qs and target in qs
+        ), "resize_to: {id=} or {target=} missing from self.query() results"
+
+        a = qs[id]
+        b = qs[target]
+
+        dw = b.width / a.width
+        dh = b.height / a.height
+        factor = min(dw, dh)
+
+        with self.select(id):
+            self.action(Act.SCALE, str(factor))
+
+    def remove(self, id: str) -> None:
+        with self.select(id):
+            self.action(Act.DELETE)

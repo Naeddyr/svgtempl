@@ -234,6 +234,15 @@ class Selection:
         with self.card.inkscape() as ink:
             for dest, rot in rotations.items():
                 id = ink.clone(icon_id)
+                if rot != 0.0:
+                    derotator = ink.clone(dest)
+                    ink.rotate(derotator, -rot)
+                    resizer = derotator
+                else:
+                    resizer = dest
+                ink.resize_to(id, resizer)
+                if resizer != dest:
+                    ink.remove(resizer)
                 ink.align(id, dest)
                 ink.rotate(id, rot)
 
