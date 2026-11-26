@@ -1,6 +1,13 @@
 from typing import NamedTuple
 
 
+class Dimensions(NamedTuple):
+    x: float
+    y: float
+    width: float
+    height: float
+
+
 class Transform(NamedTuple):
     transx: float
     transy: float

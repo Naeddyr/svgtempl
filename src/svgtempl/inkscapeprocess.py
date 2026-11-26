@@ -4,6 +4,7 @@ import subprocess
 from contextlib import contextmanager
 from copy import copy
 from svgtempl.actions import Act
+from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Generator, Union
@@ -176,7 +177,7 @@ class InkscapeProcess:
 
         return out_lines
 
-    def query(self) -> dict[str, dict[str, float]]:
+    def query(self) -> dict[str, Dimensions]:
         queries = self.action(Act.QUERY_ALL, no_lock_check=True)
 
         # unit conversion code WIP
@@ -187,12 +188,12 @@ class InkscapeProcess:
             if not line:
                 continue
             id, x, y, width, height = line.split(",")
-            ret[id] = {
-                "x": float(x) / conv,
-                "y": float(y) / conv,
-                "width": float(width) / conv,
-                "height": float(height) / conv,
-            }
+            ret[id] = Dimensions(
+                float(x) / conv,
+                float(y) / conv,
+                float(width) / conv,
+                float(height) / conv,
+            )
 
         return ret
 
