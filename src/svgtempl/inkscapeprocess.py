@@ -1,6 +1,8 @@
+import os
 import subprocess
 
 from contextlib import contextmanager
+from copy import copy
 from svgtempl.actions import Act
 from svgtempl.units import CONVERSIONS, Unit
 from pathlib import Path
@@ -25,12 +27,15 @@ class InkscapeProcess:
     def __init__(
         self, svgfile: Path, card: Union["Card", None] = None
     ) -> None:
+        environ = copy(os.environ)
+        environ["LC_ALL"] = "C"
         self.proc = subprocess.Popen(
             ["inkscape", "--shell"],
             text=True,
             stdout=subprocess.PIPE,
             stdin=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            env=environ,
         )
         self.file = svgfile
         self.card = card
