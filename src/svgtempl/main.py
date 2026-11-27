@@ -4,6 +4,7 @@ import sys
 import tempfile
 
 from svgtempl.card import Card
+from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.printer import print_cards
 from svgtempl.spreadsheet import Spreadsheet
@@ -122,17 +123,21 @@ def run(args) -> int:
         print("Output directory -o should be directory")
         return 1
 
-    page_template = args.page_template
-    if page_template is None:
-        page_template = Path("page_template.svg")
+    page_template_path = args.page_template
+    if page_template_path is None:
+        page_template_path = Path("page_template.svg")
         for p in ("page-template.svg", "page_template.svg"):
             try_path = Path(p)
             if try_path.is_file():
-                page_template = try_path
+                page_template_path = try_path
                 break
-    if not (page_template.is_file() and page_template.suffix == ".svg"):
+    if not (
+        page_template_path.is_file() and page_template_path.suffix == ".svg"
+    ):
         print("Page template for printing should be .svg file")
         return 1
+    with page_template_path.open() as f:
+        page_template = f.read()
 
     script = args.script
     if script is None:
@@ -149,7 +154,7 @@ def run(args) -> int:
     inkproc = InkscapeProcess(template)
     spreadsheet_data = Spreadsheet(data)
     print(f"{inkproc=}, {spreadsheet_data.rows=}")
-    with tempfile.TemporaryDirectory() as d_string:
+    with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         card_cache = Path(d_string)
         print(card_cache)
         cards = []

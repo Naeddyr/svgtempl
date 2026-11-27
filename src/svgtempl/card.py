@@ -2,6 +2,7 @@ import re
 import tempfile
 
 from contextlib import contextmanager
+from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
@@ -96,7 +97,9 @@ class Card:
 
     def generate(self) -> Document:
         # Run user-provided script
-        with tempfile.NamedTemporaryFile(mode="w+", suffix=".svg") as f:
+        with tempfile.NamedTemporaryFile(
+            mode="w+", suffix=".svg", dir=get_tempdir()
+        ) as f:
             # self.inkfile is the temporary file used to communicate with
             # the Inkscape process
             self.inkfile = f

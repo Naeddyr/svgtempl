@@ -5,6 +5,7 @@
 import argparse
 import tempfile
 
+from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from pathlib import Path
 from xml.dom import minidom
@@ -58,7 +59,7 @@ def print_cards(
 
         page_nodes.append(cur_doc)
 
-    with tempfile.TemporaryDirectory() as d_string:
+    with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         svg_cache = Path(d_string)
         padding = len(str(len(page_nodes)))
         for i, page in enumerate(page_nodes):
