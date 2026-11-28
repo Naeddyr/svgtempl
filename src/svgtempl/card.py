@@ -7,7 +7,7 @@ from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
 from svgtempl.units import Unit
-from xml.dom.minidom import Document, parse, parseString
+from xml.dom.minidom import Document, Element, parse, parseString
 from typing import Callable, Generator
 
 TemplateFunction = Callable[..., "Selection"]
@@ -40,6 +40,7 @@ class Card:
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
         self.doc = parseString(card_template)
+        self.working_layer = self.prepare_template()
 
         self._proc = inkproc
         self._comm_file = comm_file
@@ -85,6 +86,25 @@ class Card:
 
         # a check to see if any Inkscape context is running:
         self._in_context = False
+
+    def prepare_template(self) -> Element:
+        # Add an empty g-element layer in the svg root element that can
+        # be used to house different placeholder objects, like cursors.
+        # We're doing this because handling layers can be pretty tricky;
+        # Inkscape can end up moving a layer by using a `transform`, and
+        # that was a pain to work with.
+        # This working layer will be marked for deletion, and removed by
+        # `finalize()`.
+        root = self.root.nodes[0]
+
+        doc = root.ownerDocument
+        assert doc is not None
+        layer = Element("g")
+        id = doc.createAttribute("id")
+        id.value = "working_layer"
+        layer.setAttributeNode(id)
+        root.appendChild(layer)
+        return layer
 
     def finalize(self) -> Document:
         # Remove marked elements as a cleanup step at the very end.
