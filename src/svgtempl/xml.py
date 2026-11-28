@@ -1,4 +1,4 @@
-from xml.dom.minidom import Element, Text
+from xml.dom.minidom import Document, DocumentFragment, Element, Text
 
 from svgtempl.text import Style
 
@@ -110,3 +110,12 @@ def add_tspans(
         node.appendChild(tspan)
 
     return None
+
+
+def direct_ancestors(node: Element) -> list[Element]:
+    ret = []
+    n: Element | Document | DocumentFragment | None = node
+    assert n is not None
+    while isinstance((n := n.parentNode), Element):
+        ret.append(n)
+    return ret

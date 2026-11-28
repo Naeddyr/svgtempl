@@ -1,7 +1,19 @@
-https://stackoverflow.com/questions/16359246/how-to-extract-position-rotation-and-scale-from-matrix-svg
-Implement this `transform` `matrix` value decomposer to get rotations.
-
 Text icons: remember tspans exist
     * load image into inkscape
     * there is a blank placeholder tspan
-    * query-all will give you the location
+    * query-all will give you the location, as long as you generate it before
+      inkscape has modified it. tspans will *not* save gracefully! 
+    * rotations must be taken from the text element, not tspan
+        * find the location of the tspan
+        * take rotation from text-element
+        * create a box with a known height and width, doesn't matter where
+        * INKSCAPE CONTEXT:
+            * query for the tspan dimensions
+            * align the box with the span
+            * resize??? where to get the unrotated dimensions of the tspan??
+            * then apply scale and rotation to the aligned box?
+                * also check if the text is vertical for some reason
+
+
+ROTATIONS
+    * Rotations have to be collected from each ancestor node

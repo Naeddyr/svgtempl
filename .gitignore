@@ -3,6 +3,6 @@ content/
 __pycache__/
 .mypy_cache/
 src/svgtempl.egg-info/
-tmp/
+tmp*
 src/svgtempl/__pycache__/
 *~
