@@ -3,13 +3,14 @@ import importlib.util
 import sys
 import tempfile
 
-from svgtempl.card import Card
 from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.printer import print_cards
 from svgtempl.spreadsheet import Spreadsheet
+from inspect import isgeneratorfunction
 from pathlib import Path
 from shutil import which
+from typing import Generator
 
 
 def main() -> int:
@@ -149,22 +150,32 @@ def run(args) -> int:
         )
         return 1
 
-    user_script = import_from_path("user_script", str(script))
+    user_script = import_from_path("user_script", str(script)).user_script
+
+    assert isgeneratorfunction(user_script), (
+        "`user_script()` is not a generator function; it should `yield` "
+        "instances of Card"
+    )
 
     inkproc = InkscapeProcess(template)
     spreadsheet_data = Spreadsheet(data)
     print(f"{inkproc=}, {spreadsheet_data.rows=}")
+    cards = []
+    for i, row in enumerate(spreadsheet_data.rows):
+        with tempfile.NamedTemporaryFile(
+            mode="w+", suffix=".svg", dir=get_tempdir()
+        ) as ink_communication_file:
+            for card in user_script(
+                row, card_templates, inkproc, ink_communication_file
+            ):
+                card.finalize()
+                cards.append(card)
+
+    padding = len(str(len(cards)))
+    print_amounts: dict[Path, int] = {}
     with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         card_cache = Path(d_string)
         print(card_cache)
-        cards = []
-        for i, row in enumerate(spreadsheet_data.rows):
-            card = Card(row, card_templates, inkproc, user_script.user_script)
-            card.generate()
-            cards.append(card)
-
-        padding = len(str(len(cards)))
-        print_amounts: dict[Path, int] = {}
         for i, card in enumerate(cards):
             fnum = str(i + 1).rjust(padding, "0")
             card_path = card_cache / f"{fnum}.svg"

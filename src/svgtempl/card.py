@@ -26,32 +26,23 @@ class Card:
     def __init__(
         self,
         row_data: dict[str, DataCell],
-        card_templates: dict[str, str],
+        card_template: str,
         inkproc: InkscapeProcess,
-        user_script: Callable[["Card"], None],
+        comm_file,
         selection_type: type["Selection"] = Selection,
         text_bracket_handler: Callable[[re.Match], str] | None = None,
         copies: int = 1,
     ) -> None:
         self.data = row_data
+        print(type(comm_file))
         # Earlier had trouble with deepcopy in another part of the code;
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
-        if len(card_templates) == 1:
-            for k, v in card_templates.items():
-                self.doc = parseString(v)
-                break
-        else:
-            assert "template" in row_data, (
-                "Add a `template` column to your data "
-                "so that the correct SVG file can be chosen as the card's "
-                "template."
-            )
-            self.doc = parseString(row_data["template"].data)
+        self.doc = parseString(card_template)
 
         self._proc = inkproc
-        self.user_script = user_script
+        self._comm_file = comm_file
         # Pass the Selection class to Card, or if you want to subclass
         # Selection to add more template_funcs or similar, then pass the
         # subclass ("UserSelection" or something like that) instead.
@@ -95,16 +86,7 @@ class Card:
         # a check to see if any Inkscape context is running:
         self._in_context = False
 
-    def generate(self) -> Document:
-        # Run user-provided script
-        with tempfile.NamedTemporaryFile(
-            mode="w+", suffix=".svg", dir=get_tempdir()
-        ) as f:
-            # self.inkfile is the temporary file used to communicate with
-            # the Inkscape process
-            self.inkfile = f
-            self.user_script(self)
-
+    def finalize(self) -> Document:
         # Remove marked elements as a cleanup step at the very end.
         # It's less likely that something goes wrong when you have stuff
         # that is marked for deletion, compared with deleting it when
@@ -146,25 +128,25 @@ class Card:
                 break
         return ret
 
-    def parse_inkfile(self) -> None:
-        self.inkfile.seek(0)
-        self.doc = parse(self.inkfile)
-        self.inkfile.seek(0)
+    def parse_comm_file(self) -> None:
+        self._comm_file.seek(0)
+        self.doc = parse(self._comm_file)
+        self._comm_file.seek(0)
 
-    def write_inkfile(self) -> None:
-        self.inkfile.seek(0)
-        self.inkfile.truncate()
-        self.doc.writexml(self.inkfile)
-        self.inkfile.flush()
+    def write_comm_file(self) -> None:
+        self._comm_file.seek(0)
+        self._comm_file.truncate()
+        self.doc.writexml(self._comm_file)
+        self._comm_file.flush()
 
-    def inkfile_export(self) -> None:
+    def comm_file_export(self) -> None:
         # I don't think this truncation before letting Inkscape export is
         # necessary, but I'm adding `seek`, `truncate` and `flush` everywhere
         # I can atm, so here goes.
-        self.inkfile.seek(0)
-        self.inkfile.truncate()
-        self._proc.export_page(self.inkfile.name)
-        self.inkfile.seek(0)
+        self._comm_file.seek(0)
+        self._comm_file.truncate()
+        self._proc.export_page(self._comm_file.name)
+        self._comm_file.seek(0)
 
     @contextmanager
     def inkscape(
@@ -184,12 +166,12 @@ class Card:
 
         self._in_context = True
 
-        self.write_inkfile()
+        self.write_comm_file()
 
         if read_only is not True:
             self._lock = True
 
-        self._proc.load(self.inkfile.name)
+        self._proc.load(self._comm_file.name)
 
         yield self._proc
 
@@ -197,8 +179,8 @@ class Card:
         # by `yielding` again... at least I think that's how it works.
 
         if read_only is not True:
-            self._proc.export_page(self.inkfile.name)
-            self.parse_inkfile()
+            self._proc.export_page(self._comm_file.name)
+            self.parse_comm_file()
             self._lock = False
 
         self._in_context = False
