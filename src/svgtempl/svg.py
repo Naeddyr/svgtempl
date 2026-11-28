@@ -2,6 +2,7 @@ import math
 import re
 
 from svgtempl.types import Point, Matrix, Transform
+from svgtempl.xml import direct_ancestors
 from xml.dom.minidom import Element
 
 # matrix(xyz fsdf sdfsdf)
@@ -60,8 +61,11 @@ def get_transforms(node: Element) -> tuple[Transform, ...]:
 
 def get_rotation(node: Element) -> float:
     sum = 0.0
-    for tr in get_transforms(node):
-        sum += tr.rot
+    # WIP: Do this same for *each direct ancestor*
+    # Each layer of rotation adds up.
+    for n in [node] + direct_ancestors(node):
+        for tr in get_transforms(n):
+            sum += tr.rot
     return sum
 
 
