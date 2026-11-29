@@ -248,7 +248,8 @@ class InkscapeProcess:
             ids = (ids,)
         self.clear()
         for id in ids:
-            self.action(Act.SELECT_BY_ID, id)
+            err = self.action(Act.SELECT_BY_ID, id)
+            assert len(err) == 0, (f"{err=}")
         yield self.current_selection()
         self.clear()
 
