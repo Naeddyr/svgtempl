@@ -22,7 +22,7 @@ def get_transforms(node: Element) -> tuple[Transform, ...]:
     tr_field = node.getAttribute("transform").strip()
 
     if not tr_field:
-        return (Transform(0, 0, 0, 0, 0, 0, 0),)
+        return (Transform(),)
 
     transforms = []
 
@@ -33,26 +33,26 @@ def get_transforms(node: Element) -> tuple[Transform, ...]:
         if call == "matrix":
             transforms.append(decompose_matrix(Matrix(*vals)))
         elif call == "translate":
-            transforms.append(Transform(vals[0], vals[1], 0, 0, 0, 0, 0))
+            transforms.append(Transform(vals[0], vals[1]))
         elif call == "scale":
             if len(vals) == 1:
-                transforms.append(Transform(0, 0, vals[0], vals[0], 0, 0, 0))
+                transforms.append(Transform(scalex=vals[0], scaley=vals[0]))
             else:
-                transforms.append(Transform(0, 0, vals[0], vals[1], 0, 0, 0))
+                transforms.append(Transform(scalex=vals[0], scaley=vals[1]))
         elif call == "skewx":
-            transforms.append(Transform(0, 0, 0, 0, vals[0], 0, 0))
+            transforms.append(Transform(skewx=vals[0]))
         elif call == "skewy":
-            transforms.append(Transform(0, 0, 0, 0, 0, vals[0], 0))
+            transforms.append(Transform(skewy=vals[0]))
         elif call == "rotate":
             if len(vals) == 1:
-                transforms.append(Transform(0, 0, 0, 0, 0, 0, vals[0]))
+                transforms.append(Transform(rot=vals[0]))
             else:
                 rot, x, y = vals[:3]
                 transforms.extend(
                     (
-                        Transform(x, y, 0, 0, 0, 0, 0),
-                        Transform(0, 0, 0, 0, 0, 0, vals[0]),
-                        Transform(-x, -y, 0, 0, 0, 0, 0),
+                        Transform(x, y),
+                        Transform(rot=vals[0]),
+                        Transform(-x, -y),
                     )
                 )
 
