@@ -7,3 +7,4 @@ tmp*
 src/svgtempl/__pycache__/
 *~
 bucket*
+.dmypy.json

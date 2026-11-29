@@ -1,9 +1,11 @@
+import math
 import re
 
+from collections import defaultdict
 from copy import copy
 from svgtempl.actions import Act
-from svgtempl.svg import get_rotation
-from svgtempl.xml import get_id, get_styles, add_tspans
+from svgtempl.svg import get_rotation, get_scale_y
+from svgtempl.xml import get_id, get_styles
 from svgtempl.text import parse_markup, Style
 from xml.dom.minidom import Element
 from typing import Callable, Literal, ParamSpec, TypeVar, TYPE_CHECKING
@@ -140,11 +142,25 @@ class Selection:
     def set_text(self, text: str) -> "Selection":
         new_set = []
         # get styles
+        text_icons_args: dict[str, tuple[str, float]] = {}
         for node in self.nodes:
             if node.tagName != "text":
                 continue
 
-            bold, italic, bold_italic = get_styles(node)
+            bold, italic, bold_italic, size = get_styles(node, self.card.conv)
+            scale = get_scale_y(node)
+            assert size is not None
+            size = size * scale
+
+            if any(
+                child.tagName == "textPath"
+                for child in node.childNodes
+                if isinstance(child, Element)
+            ):
+                assert len(node.childNodes) == 1
+                textpath = node.childNodes[0]
+                assert isinstance(textpath, Element)
+                node = textpath
 
             # remove filler text from original
             for rm_n in copy(node.childNodes):
@@ -157,12 +173,18 @@ class Selection:
             spans: list[tuple[Style, str]] = parse_markup(text)
 
             # Add new tspan and content nodes
-            add_tspans(node, spans, bold, italic, bold_italic)
+            icon_placements = self.card.add_tspans(
+                node, spans, bold, italic, bold_italic
+            )
+
+            for k, v in icon_placements.items():
+                text_icons_args[k] = (v, size)
 
             # Change the node's style so that text wraps?
 
             # Return node because we did stuff to it
             new_set.append(node)
+        self.text_icons(text_icons_args)
         return type(self)(new_set)
 
     @inkscape_lock
@@ -227,8 +249,6 @@ class Selection:
         for node in self.nodes:
             dest_id = get_id(node)
             rotation = get_rotation(node)
-            # self.card.anchors[id] = origin_id
-            # anchor_pairs.append((id, origin_id, rotation))
             rotations[dest_id] = rotation
 
         with self.card.inkscape() as ink:
@@ -257,9 +277,47 @@ class Selection:
         return self
 
     @inkscape_lock
-    def remove_class(self, cls: str) -> "Selection":
+    def remove_class(self, clss: str) -> "Selection":
         for node in self.nodes:
             classes = set((node.getAttribute("class") or "").split())
-            classes.remove(cls)
+            classes.remove(clss)
             node.setAttribute("class", " ".join(sorted(classes)))
         return self
+
+    def text_icons(
+        self,
+        dest_to_icon_map: dict[str, tuple[str, float]],
+    ) -> "Selection":
+        with self.card.inkscape() as ink:
+            q = ink.query()
+
+        icon_to_dest: dict[str, list[str]] = defaultdict(list)
+
+        for k, (v, height) in dest_to_icon_map.items():
+            # Dimensions of the bounding box of the left zero-area bookend.
+            # (This is x, y, 0, 0 because the bookend is a zero-width char.)
+            ldim = q[k + "_l"]
+            # Dimensions of the bounding box of the placeholder middle glyph
+            dim = q[k]
+            # Right bookend
+            rdim = q[k + "_r"]
+
+            # Calculate the rotation and size using math. We know three things:
+            # left and right bookend locations at the baseline corner of the
+            # middle glyph + the middle of the character / bounding box
+            dx = rdim.x - ldim.x
+            dy = rdim.y - ldim.y
+
+            theta = math.atan2(dy, dx)
+            rot = theta * 180 / math.pi
+            base_length = math.sqrt(dx * dx + dy * dy)
+
+            cursor_id = self.card.add_cursor(dim, base_length, height, rot)
+            icon_to_dest[v].append(cursor_id)
+
+        for icon_id, dv in icon_to_dest.items():
+            dests = self.card.root.find_ids(dv)
+
+            dests.add_icons(icon_id)
+
+        return type(self)([])

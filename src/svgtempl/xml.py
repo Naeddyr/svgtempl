@@ -1,6 +1,6 @@
-from xml.dom.minidom import Document, DocumentFragment, Element, Text
+from xml.dom.minidom import Document, DocumentFragment, Element
 
-from svgtempl.text import Style
+from svgtempl.units import CONVERSIONS, Unit
 
 
 def nearest_classed(node: Element, target_class: str) -> Element | None:
@@ -18,10 +18,36 @@ def nearest_classed(node: Element, target_class: str) -> Element | None:
     return cur
 
 
-def get_styles(node: Element) -> tuple[str, str, str]:
+def get_styles(
+    node: Element, card_conv: float
+) -> tuple[str, str, str, float | None]:
     bold = None
     italic = None
     bold_italic = None
+
+    main_style = get_css(node)
+
+    if size_str := main_style.get("font-size", None):
+        unit = Unit.PX
+        suffix = size_str.strip("012345789.")
+        # Python 3.10 hack to check if a value is found in an enum
+        # Python 3.12 has this as just `s in Unit`.
+        if suffix in Unit._value2member_map_ or suffix == "":
+            unit = Unit(suffix)
+        else:
+            raise Exception(
+                f"Weird `font-size` attribute has strange suffix:"
+                f" {size_str=}"
+            )
+        font_px_size = (
+            float(size_str.removesuffix(suffix))
+            * CONVERSIONS[unit]  # Convert non-PX into PX (or PX to PX...)
+            # PX IS!!! DOCUMENT UNIT!! PX = MM!!
+        )
+
+    else:
+        font_px_size = None
+
     # pick up specific styles already present
     for tspan in node.getElementsByTagName("tspan"):
         if bold and italic and bold_italic:
@@ -47,11 +73,13 @@ def get_styles(node: Element) -> tuple[str, str, str]:
     if not bold_italic:
         bold_italic = "font-style:italic;font-weight:bold;"
 
-    return bold, italic, bold_italic
+    return bold, italic, bold_italic, font_px_size
 
 
 def get_css(node: Element) -> dict[str, str]:
     css = node.getAttribute("style")
+    if not css:
+        return {}
     ret = {}
     for pair in css.split(";"):
         k, v = pair.split(":")[0:2]
@@ -77,39 +105,6 @@ def update_css(node: Element, css_update: dict[str, str]) -> None:
     for k, v in css_update.items():
         css[k] = v
     set_css(node, css)
-
-
-def add_tspans(
-    node: Element,
-    spans: list[tuple[Style, str]],
-    bold: str,
-    italic: str,
-    bold_italic: str,
-) -> None:
-    # No recursion, all flat tspans
-    doc = node.ownerDocument
-    assert doc is not None
-    for style, text in spans:
-        t = Text()
-        t.data = text
-        # If Style is NONE, add a xml.dom.minidom.Text node directly.
-        if style == Style.NONE:
-            node.appendChild(t)
-            continue
-        # Otherwise, add a tspan node with a style, and add a Text to that
-        tspan = Element("tspan")
-        tspan.appendChild(t)
-        styleattr = doc.createAttribute("style")
-        if style == Style.BOLD:
-            styleattr.value = bold
-        elif style == Style.ITALIC:
-            styleattr.value = italic
-        elif style == Style.BOLD | Style.ITALIC:
-            styleattr.value = bold_italic
-        tspan.setAttributeNode(styleattr)
-        node.appendChild(tspan)
-
-    return None
 
 
 def direct_ancestors(node: Element) -> list[Element]:

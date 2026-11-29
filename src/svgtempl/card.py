@@ -216,3 +216,114 @@ class Card:
             self._lock = False
 
         self._in_context = False
+
+    def add_tspans(
+        self,
+        node: Element,
+        spans: list[tuple[Style, str]],
+        bold: str,
+        italic: str,
+        bold_italic: str,
+    ) -> dict[str, str]:
+        # No recursion, all flat tspans
+        doc = node.ownerDocument
+        assert doc is not None
+        ret = {}
+        for style, text in spans:
+            t = Text()
+            t.data = text
+            # If Style is NONE, add a xml.dom.minidom.Text node directly.
+            if style == Style.NONE:
+                node.appendChild(t)
+                continue
+            # Otherwise, add a tspan node with a style, and add a Text to that
+            tspan = Element("tspan")
+            tspan.appendChild(t)
+
+            if style == Style.ICON:
+                # ICON GLYPH LOCATION
+                # These tspans identify the location where an ICON should go.
+                # The "A" in the middle is used for alignment.
+                # The bookends are used for rotation and size.
+
+                # We add bookend tspans with a zero-width space glyph.
+                # Inkscape will parse this as a zero-sized box right at the
+                # baseline, right at the bottom corners of the big glyph
+                # they sandwich; we can use them to find rotations and
+                # calculate the size of the big glyph from its baseline to
+                # its center.
+                tspan_id = self.new_id("cursor")
+                empty1, empty2 = Text(), Text()
+                empty1.data = "\u200b"
+                empty2.data = "\u200b"
+                left, right = Element("tspan"), Element("tspan")
+                left.appendChild(empty1)
+                right.appendChild(empty2)
+                # We can identify a glyph locations bookends by their suffixes
+                id_left, id_right = tspan_id + "_l", tspan_id + "_r"
+                left.setAttribute("id", id_left)
+                right.setAttribute("id", id_right)
+                # Add a short tspan with a big glyph
+                t.data = "〇"
+                id_attr = doc.createAttribute("id")
+                id_attr.value = tspan_id
+                tspan.setAttributeNode(id_attr)
+                tspan.setAttribute(
+                    "style", "fill-opacity:0.0;stroke-opacity:0.0"
+                )
+
+                # record id, and text should be icon id
+                ret[tspan_id] = text.strip()
+                node.appendChild(left)
+                node.appendChild(tspan)
+                node.appendChild(right)
+                continue
+
+            styleattr = doc.createAttribute("style")
+            if style == Style.BOLD:
+                styleattr.value = bold
+            elif style == Style.ITALIC:
+                styleattr.value = italic
+            elif style == Style.BOLD | Style.ITALIC:
+                styleattr.value = bold_italic
+            tspan.setAttributeNode(styleattr)
+            node.appendChild(tspan)
+
+        return ret
+
+    def add_cursor(
+        self, dim: Dimensions, base_length: float, height: float, rot: float
+    ) -> str:
+        wl = self.get_working_layer()
+        doc = wl.ownerDocument
+        assert doc is not None
+
+        assert base_length > 0.0
+        assert height > 0.0
+
+        cursor_id = self.new_id("cursor")
+        cursor = Element("rect")
+        cursor.setAttribute("id", cursor_id)
+        cursor.setAttribute("style", "opacity:0.3;")
+
+        cx = dim.x + dim.width / 2
+        cy = dim.y + dim.height / 2
+
+        # checkmark = Element("rect")
+        # checkmark.setAttribute("style", "fill:green")
+        # checkmark.setAttribute("x", str(cx))
+        # checkmark.setAttribute("y", str(cy))
+        # checkmark.setAttribute("width", "1.0")
+        # checkmark.setAttribute("height", "1.0")
+
+        # wl.appendChild(checkmark)
+
+        cursor.setAttribute("x", str(cx - base_length / 2))
+        cursor.setAttribute("y", str(cy - height / 2))
+        cursor.setAttribute("width", str(base_length))
+        cursor.setAttribute("height", str(height))
+        cursor.setAttribute("transform", f"rotate({rot} {cx} {cy})")
+
+        wl.appendChild(cursor)
+
+        return cursor_id
