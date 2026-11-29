@@ -276,8 +276,16 @@ class InkscapeProcess:
     def resize_to(self, id: str, target: str) -> None:
         qs = self.query()
         assert (
-            id in qs and target in qs
-        ), "resize_to: {id=} or {target=} missing from self.query() results"
+            id in qs or target in qs
+        ), f"resize_to: {id=} and {target=} missing from self.query() results"
+
+        assert (
+            id in qs
+        ), f"resize_to: {id=} or {target=} missing from self.query() results"
+
+        assert (
+            target in qs
+        ), f"resize_to: {target=} missing from self.query() results"
 
         a = qs[id]
         b = qs[target]
