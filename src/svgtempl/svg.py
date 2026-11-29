@@ -68,6 +68,15 @@ def get_rotation(node: Element) -> float:
     return sum
 
 
+def get_scale_y(node: Element) -> float:
+    prod = 1.0
+    # Each layer of rotation adds up.
+    for n in [node] + direct_ancestors(node):
+        for tr in get_transforms(n):
+            prod *= tr.scaley
+    return prod
+
+
 def deltatransform_point(m: Matrix, p: Point) -> Point:
     dx = p.x * m.a + p.y * m.c
     dy = p.x * m.b + p.y * m.d
