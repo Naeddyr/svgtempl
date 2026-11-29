@@ -1,13 +1,13 @@
 import re
-import tempfile
 
 from contextlib import contextmanager
-from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
-from svgtempl.units import Unit
-from xml.dom.minidom import Document, Element, parse, parseString
+from svgtempl.text import Style
+from svgtempl.types import Dimensions
+from svgtempl.units import CONVERSIONS, Unit
+from xml.dom.minidom import Document, Element, parse, parseString, Text
 from typing import Callable, Generator
 
 TemplateFunction = Callable[..., "Selection"]
@@ -15,8 +15,13 @@ TemplateFunction = Callable[..., "Selection"]
 
 ID_RE = re.compile(r"(.*svgtempl_)\d+")
 
+WORKING_LAYER_ID = "working_layer"
+
 
 def default_bracket_handler(m: re.Match) -> str:
+    # TEST
+    return "¤"
+
     contents = m.group(1)
     # WIP
     return contents
@@ -40,7 +45,6 @@ class Card:
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
         self.doc = parseString(card_template)
-        self.working_layer = self.prepare_template()
 
         self._proc = inkproc
         self._comm_file = comm_file
@@ -77,8 +81,11 @@ class Card:
         # Element ids that are marked to be removed at the end of the process.
         self.tb_removed: list[str] = []
 
-        self.measurement_units: Unit = self.get_measurement_units()
-        self._proc.units = self.measurement_units
+        self.units: Unit = self.get_measurement_units()
+        self.conv = CONVERSIONS[self.units]
+        self._proc.units = self.units
+        self._proc.conv = self.conv
+        print(f"{self._proc.conv=}, {self.conv=}")
 
         # the lock used to break certain Selection methods from running when
         # inside an Inkscape context
@@ -86,8 +93,10 @@ class Card:
 
         # a check to see if any Inkscape context is running:
         self._in_context = False
+        self.working_layer_id = WORKING_LAYER_ID
+        self.prepare_template()
 
-    def prepare_template(self) -> Element:
+    def prepare_template(self) -> None:
         # Add an empty g-element layer in the svg root element that can
         # be used to house different placeholder objects, like cursors.
         # We're doing this because handling layers can be pretty tricky;
@@ -100,11 +109,14 @@ class Card:
         doc = root.ownerDocument
         assert doc is not None
         layer = Element("g")
-        id = doc.createAttribute("id")
-        id.value = "working_layer"
-        layer.setAttributeNode(id)
+        layer.setAttribute("id", WORKING_LAYER_ID)
+        layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         root.appendChild(layer)
-        return layer
+        self.tb_removed.append(WORKING_LAYER_ID)
+
+    def get_working_layer(self) -> Element:
+        wl = self.root.find_ids(WORKING_LAYER_ID)
+        return wl.nodes[0]
 
     def finalize(self) -> Document:
         # Remove marked elements as a cleanup step at the very end.
@@ -140,7 +152,7 @@ class Card:
         assert root is not None
         ret = Unit.PX
         for x in ("width", "height"):
-            s = root.getAttribute(x)[-2:]
+            s = root.getAttribute(x).strip("012345789.")
             # Python 3.10 hack to check if a value is found in an enum
             # Python 3.12 has this as just `s in Unit`.
             if s in Unit._value2member_map_:

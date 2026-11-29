@@ -47,6 +47,7 @@ class InkscapeProcess:
         # Convert data from query- actions (default: px) into SVG document
         # measurement unit (`mm` usually)
         self.units = Unit.PX
+        self.conv = 1.0
         self._get_empty_prompt()
         self.load(svgfile)
 
@@ -181,7 +182,7 @@ class InkscapeProcess:
         queries = self.action(Act.QUERY_ALL, no_lock_check=True)
 
         # unit conversion code WIP
-        conv = CONVERSIONS[self.units]
+        conv = self.conv
 
         ret = {}
         for line in queries:

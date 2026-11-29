@@ -61,7 +61,6 @@ def get_transforms(node: Element) -> tuple[Transform, ...]:
 
 def get_rotation(node: Element) -> float:
     sum = 0.0
-    # WIP: Do this same for *each direct ancestor*
     # Each layer of rotation adds up.
     for n in [node] + direct_ancestors(node):
         for tr in get_transforms(n):

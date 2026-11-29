@@ -10,7 +10,6 @@ from svgtempl.spreadsheet import Spreadsheet
 from inspect import isgeneratorfunction
 from pathlib import Path
 from shutil import which
-from typing import Generator
 
 
 def main() -> int:

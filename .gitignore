@@ -6,3 +6,4 @@ src/svgtempl.egg-info/
 tmp*
 src/svgtempl/__pycache__/
 *~
+bucket*
