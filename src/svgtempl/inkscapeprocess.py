@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from copy import copy
 from svgtempl.actions import Act
 from svgtempl.types import Dimensions
-from svgtempl.units import CONVERSIONS, Unit
+from svgtempl.units import Unit
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Generator, Union
 
@@ -170,7 +170,6 @@ class InkscapeProcess:
             if actline.startswith(multiline):
                 if actline == multiline:
                     # All is well
-                    print("BREAK")
                     break
                 line = self.stdout.readline().strip()
                 # THIS IS WEIRD, but seems to be necessary; readline will
