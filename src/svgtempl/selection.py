@@ -87,10 +87,12 @@ class Selection:
     def _update(self) -> None:
         ids = self.id_list()
         root = self.card.doc.documentElement
+        assert isinstance(root, Element)
         assert root is not None
         self.nodes = (root,)
-        found = self.find_ids(ids)
-        self.nodes = found.nodes
+        if len(ids) == 1 and ids[0] == root.getAttribute("id"):
+            return
+        self.nodes = self.find_ids(ids).nodes
 
     # Chain template_func method calls together. Each returns a new
     # Selection object, with a set of XML nodes to be affected by
@@ -151,7 +153,7 @@ class Selection:
         return type(self)(new_set)
 
     @inkscape_lock
-    def set_text(self, text: str) -> "Selection":
+    def set_text_ink(self, text: str) -> "Selection":
         new_set = []
         # get styles
         text_icons_args: dict[str, tuple[str, float]] = {}
@@ -214,8 +216,9 @@ class Selection:
 
             # Return node because we did stuff to it
             new_set.append(node)
-        self.text_icons(text_icons_args)
-        return type(self)(new_set)
+        self.nodes = tuple(new_set)
+        self.text_icons_ink(text_icons_args)
+        return self
 
     @inkscape_lock
     def remove(self) -> "Selection":
@@ -243,7 +246,7 @@ class Selection:
         return self
 
     @inkscape_lock
-    def _simple_transform(
+    def _simple_transform_ink(
         self,
         action: Literal[Act.ROTATE, Act.TRANSLATE, Act.SCALE],
         args: float | tuple[float, float],
@@ -269,7 +272,7 @@ class Selection:
         return self.card.root.find_ids(ids)
 
     @inkscape_lock
-    def add_icons(self, icon_id: str) -> "Selection":
+    def add_icons_ink(self, icon_id: str) -> "Selection":
         icon = self.card.root.find_ids(icon_id)
         icon_el = icon.nodes[0]
         icon_id = get_id(icon_el)
@@ -314,7 +317,7 @@ class Selection:
             node.setAttribute("class", " ".join(sorted(classes)))
         return self
 
-    def text_icons(
+    def text_icons_ink(
         self,
         dest_to_icon_map: dict[str, tuple[str, float]],
     ) -> "Selection":
@@ -350,7 +353,7 @@ class Selection:
         for icon_id, dv in icon_to_dest.items():
             dests = self.card.root.find_ids(dv)
 
-            dests.add_icons(icon_id)
+            dests.add_icons_ink(icon_id)
 
         return type(self)([])
 

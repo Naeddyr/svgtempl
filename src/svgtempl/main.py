@@ -3,6 +3,7 @@ import importlib.util
 import sys
 import tempfile
 
+from svgtempl.card import Card
 from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.printer import print_cards
@@ -162,11 +163,12 @@ def run(args) -> int:
 
     inkproc = InkscapeProcess(template)
     spreadsheet_data = Spreadsheet(data)
-    cards = []
+    cards: list[Card] = []
     for i, row in enumerate(spreadsheet_data.rows):
         with tempfile.NamedTemporaryFile(
             mode="w+", suffix=".svg", dir=get_tempdir()
         ) as ink_communication_file:
+            card: Card
             for card in user_script(
                 row, card_templates, inkproc, ink_communication_file, args
             ):
@@ -175,6 +177,7 @@ def run(args) -> int:
 
     padding = len(str(len(cards)))
     print_amounts: dict[Path, int] = {}
+    # Write cards and export page
     with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         card_cache = Path(d_string)
         for i, card in enumerate(cards):

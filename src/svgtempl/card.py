@@ -264,10 +264,8 @@ class Card:
             node.removeChild(child)
 
         for style, text in spans:
-            t = doc.createTextNode(text)
-            # If Style is NONE, add a xml.dom.minidom.Text node directly.
-            # Otherwise, add a tspan node with a style, and add a Text to that
             tspan = doc.createElement("tspan")
+            t = doc.createTextNode(text)
             tspan.appendChild(t)
 
             if style == Style.ICON:
@@ -283,9 +281,10 @@ class Card:
                 # calculate the size of the big glyph from its baseline to
                 # its center.
                 tspan_id = self.new_id("cursor")
-                empty1, empty2 = doc.createTextNode(""), doc.createTextNode("")
-                empty1.data = "\u200b"
-                empty2.data = "\u200b"
+                empty1, empty2 = (
+                    doc.createTextNode("\u200b"),
+                    doc.createTextNode("\u200b"),
+                )
                 left, right = (
                     doc.createElement("tspan"),
                     doc.createElement("tspan"),
