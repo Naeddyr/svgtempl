@@ -2,13 +2,13 @@ import math
 import re
 
 from collections import defaultdict
-from copy import copy
 from svgtempl.actions import Act
 from svgtempl.svg import get_rotation, get_scale_y
 from svgtempl.xml import get_id, get_styles
 from svgtempl.text import parse_markup, Style
 from xml.dom.minidom import Element, Text
 from typing import Callable, Literal, ParamSpec, TypeVar, TYPE_CHECKING
+from weakref import WeakSet
 
 if TYPE_CHECKING:
     from svgtempl.card import Card
@@ -40,11 +40,17 @@ def inkscape_lock(f: Callable[P, T]) -> Callable[P, T]:
 class Selection:
     card: "Card"
     store: dict[str, tuple[str, ...]] = {}
+    # List of all instances of this class, used to update them
+    # when exiting an inkscape context so that they have up-to-date
+    # SVG nodes
+    _instances: WeakSet["Selection"] = WeakSet()
 
     def __init__(
         self,
         nodes: list[Element] | tuple[Element] | Element,
     ):
+        self._instances.add(self)
+
         if not isinstance(nodes, (list, tuple)):
             nodes = [nodes]
         else:
@@ -72,13 +78,19 @@ class Selection:
     def retrieve(self, key: str) -> "Selection":
         return self.card.root.find_ids(self.store[key])
 
+    @classmethod
+    def _update_instances(cls) -> None:
+        for inst in list(cls._instances):
+            inst._update()
+
     @inkscape_lock
-    def update(self) -> "Selection":
+    def _update(self) -> None:
         ids = self.id_list()
         root = self.card.doc.documentElement
         assert root is not None
         self.nodes = (root,)
-        return self.find_ids(ids)
+        found = self.find_ids(ids)
+        self.nodes = found.nodes
 
     # Chain template_func method calls together. Each returns a new
     # Selection object, with a set of XML nodes to be affected by

@@ -31,7 +31,7 @@ class Card:
         card_template: str,
         inkproc: InkscapeProcess,
         comm_file,
-        selection_type: type["Selection"] = Selection,
+        selection_type: type["Selection"] | None = None,
         text_bracket_handler: Callable[[re.Match], str] | None = None,
         copies: int = 1,
     ) -> None:
@@ -48,9 +48,19 @@ class Card:
         # Pass the Selection class to Card, or if you want to subclass
         # Selection to add more template_funcs or similar, then pass the
         # subclass ("UserSelection" or something like that) instead.
-        self.selection_type = type(
-            "CardNodeSelection", (selection_type,), {"card": self}
-        )
+        if selection_type is None:
+            self.selection_type: type[Selection] = type(
+                "CardNodeSelection", (Selection,), {"card": self}
+            )
+        else:
+            self.selection_type = type(
+                "CardNodeSelection",
+                (
+                    selection_type,
+                    Selection,
+                ),
+                {"card": self},
+            )
         if text_bracket_handler is not None:
             self.bracket_handler = text_bracket_handler
         else:
@@ -214,6 +224,7 @@ class Card:
             self._proc.export_page(self._comm_file.name)
             self.parse_comm_file()
             self._lock = False
+            self.selection_type._update_instances()
 
         self._in_context = False
 
