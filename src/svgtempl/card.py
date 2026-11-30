@@ -1,5 +1,6 @@
 import re
 
+from argparse import Namespace
 from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
@@ -31,12 +32,12 @@ class Card:
         card_template: str,
         inkproc: InkscapeProcess,
         comm_file,
+        args: Namespace,
         selection_type: type["Selection"] | None = None,
         text_bracket_handler: Callable[[re.Match], str] | None = None,
         copies: int = 1,
     ) -> None:
         self.data = row_data
-        print(type(comm_file))
         # Earlier had trouble with deepcopy in another part of the code;
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
@@ -95,7 +96,6 @@ class Card:
         self.conv = CONVERSIONS[self.units]
         self._proc.units = self.units
         self._proc.conv = self.conv
-        print(f"{self._proc.conv=}, {self.conv=}")
 
         # the lock used to break certain Selection methods from running when
         # inside an Inkscape context

@@ -247,11 +247,15 @@ class InkscapeProcess:
         return
 
     def export_page(self, f: Path | str) -> None:
+        assert self.card is not None
         self.action(
             Act.EXPORT_AREA_IS_PAGE,
             Act.EXPORT_NAME,
             str(f),
+            Act.EXPORT_DPI,
+            str(self.card.args.dpi),
             Act.EXPORT_DO,
+            no_lock_check=True
         )
         return
 

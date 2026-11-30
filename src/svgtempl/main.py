@@ -70,6 +70,13 @@ def main() -> int:
         several cards on it as a PDF, output individual images of each
         card.""",
     )
+    run_parser.add_argument(
+        "--dpi",
+        type=int,
+        default=300,
+        help="""DPI for card output; these are laid out on a printable
+        page in a PDF later.""",
+    )
     run_parser.set_defaults(func=run)
 
     # svgtempl init
