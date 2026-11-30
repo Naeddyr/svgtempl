@@ -160,15 +160,30 @@ class InkscapeProcess:
         # Skip first "just in case" empty prompts and other empty prompts
         # until we hit our prompt with our action
         # THIS WILL BLOCK ON QUIT
+        actline = f"> {action}"
         while True:
             line = self.stdout.readline().strip()
             if not (line in (">", "")):
-                if line == f"> {action}":
-                    break  # All's fine
-                raise Exception(
-                    f"Reading stdout we encountered something that "
-                    f"wasn't an empty prompt or our action: '{line}'"
-                )
+                break
+        multiline = line
+        while True:
+            if actline.startswith(multiline):
+                if actline == multiline:
+                    # All is well
+                    print("BREAK")
+                    break
+                line = self.stdout.readline().strip()
+                # THIS IS WEIRD, but seems to be necessary; readline will
+                # return a split line with a duplicate character at the
+                # in-between part. "...; expo" + "ort-do;". I don't know
+                # why. Here's a fix, and if exports start to break again,
+                # hey, I left this comment for you :thumbsup:
+                multiline += line[1:]
+                continue
+            raise Exception(
+                f"Reading stdout we encountered something that "
+                f"wasn't an empty prompt or our action: '{multiline}'"
+            )
 
         while True:
             line = self.stdout.readline().strip()
@@ -249,7 +264,7 @@ class InkscapeProcess:
         self.clear()
         for id in ids:
             err = self.action(Act.SELECT_BY_ID, id)
-            assert len(err) == 0, (f"{err=}")
+            assert len(err) == 0, f"{err=}"
         yield self.current_selection()
         self.clear()
 
