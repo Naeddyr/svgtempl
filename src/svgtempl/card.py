@@ -4,10 +4,10 @@ from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
-from svgtempl.text import Style
+from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from xml.dom.minidom import Document, Element, parse, parseString, Text
+from xml.dom.minidom import Document, Element, Text, parse, parseString
 from typing import Callable, Generator
 
 TemplateFunction = Callable[..., "Selection"]
@@ -19,10 +19,7 @@ WORKING_LAYER_ID = "working_layer"
 
 
 def default_bracket_handler(m: re.Match) -> str:
-    # TEST
-    return "¤"
-
-    contents = m.group(1)
+    contents = f"¤{m.group(1)}¤"
     # WIP
     return contents
 
@@ -108,7 +105,7 @@ class Card:
 
         doc = root.ownerDocument
         assert doc is not None
-        layer = Element("g")
+        layer = doc.createElement("g")
         layer.setAttribute("id", WORKING_LAYER_ID)
         layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         root.appendChild(layer)
@@ -124,6 +121,9 @@ class Card:
         # that is marked for deletion, compared with deleting it when
         # all sorts of things are flying around. Maybe...
         self.root.find_ids(self.tb_removed)._remove()
+
+        # Check if any tspans are not visible anymore.
+        self.root.find_elements("tspan").check_if_queryable()
         return self.doc
 
     @property
@@ -219,31 +219,47 @@ class Card:
 
     def add_tspans(
         self,
-        node: Element,
+        txtnode: Element,
         spans: list[tuple[Style, str]],
         bold: str,
         italic: str,
         bold_italic: str,
-    ) -> dict[str, str]:
+    ) -> tuple[dict[str, str], Element]:
         # No recursion, all flat tspans
-        doc = node.ownerDocument
+        doc = txtnode.ownerDocument
         assert doc is not None
         ret = {}
+        text_count = 0
+
+        if any(
+            child.tagName == "textPath"
+            for child in txtnode.childNodes
+            if isinstance(child, Element)
+        ):
+            assert len(txtnode.childNodes) == 1
+            textpath = txtnode.childNodes[0]
+            assert isinstance(textpath, Element)
+            node = textpath
+            is_on_path = True
+        else:
+            node = txtnode
+            is_on_path = False
+
+        # Empty old placeholder text from template
+        for child in list(node.childNodes):
+            node.removeChild(child)
+
         for style, text in spans:
-            t = Text()
-            t.data = text
+            t = doc.createTextNode(text)
             # If Style is NONE, add a xml.dom.minidom.Text node directly.
-            if style == Style.NONE:
-                node.appendChild(t)
-                continue
             # Otherwise, add a tspan node with a style, and add a Text to that
-            tspan = Element("tspan")
+            tspan = doc.createElement("tspan")
             tspan.appendChild(t)
 
             if style == Style.ICON:
                 # ICON GLYPH LOCATION
                 # These tspans identify the location where an ICON should go.
-                # The "A" in the middle is used for alignment.
+                # The "〇" in the middle is used for alignment.
                 # The bookends are used for rotation and size.
 
                 # We add bookend tspans with a zero-width space glyph.
@@ -253,10 +269,13 @@ class Card:
                 # calculate the size of the big glyph from its baseline to
                 # its center.
                 tspan_id = self.new_id("cursor")
-                empty1, empty2 = Text(), Text()
+                empty1, empty2 = doc.createTextNode(""), doc.createTextNode("")
                 empty1.data = "\u200b"
                 empty2.data = "\u200b"
-                left, right = Element("tspan"), Element("tspan")
+                left, right = (
+                    doc.createElement("tspan"),
+                    doc.createElement("tspan"),
+                )
                 left.appendChild(empty1)
                 right.appendChild(empty2)
                 # We can identify a glyph locations bookends by their suffixes
@@ -279,6 +298,10 @@ class Card:
                 node.appendChild(right)
                 continue
 
+            text_count += len(text.strip())
+            if style == Style.NONE:
+                node.appendChild(tspan)
+                continue
             styleattr = doc.createAttribute("style")
             if style == Style.BOLD:
                 styleattr.value = bold
@@ -289,7 +312,12 @@ class Card:
             tspan.setAttributeNode(styleattr)
             node.appendChild(tspan)
 
-        return ret
+        clone = self._clone_and_split_tspans(txtnode, is_on_path=is_on_path)
+        parent = txtnode.parentNode
+        assert isinstance(parent, Element)
+        parent.insertBefore(clone, txtnode)
+
+        return ret, clone
 
     def add_cursor(
         self, dim: Dimensions, base_length: float, height: float, rot: float
@@ -302,7 +330,7 @@ class Card:
         assert height > 0.0
 
         cursor_id = self.new_id("cursor")
-        cursor = Element("rect")
+        cursor = doc.createElement("rect")
         cursor.setAttribute("id", cursor_id)
         cursor.setAttribute("style", "opacity:0.3;")
 
@@ -327,3 +355,47 @@ class Card:
         wl.appendChild(cursor)
 
         return cursor_id
+
+    def _clone_and_split_tspans(
+        self, original: Element, is_on_path=False
+    ) -> Element:
+        doc = original.ownerDocument
+        assert doc is not None
+        clone = original.cloneNode(deep=True)
+        assert clone is not None
+        clone_id = clone.getAttribute("id") + "_clone"
+        clone.setAttribute("id", clone_id)
+
+        if is_on_path is True:
+            node = clone.childNodes[0]
+        else:
+            node = clone
+        assert isinstance(node, Element)
+
+        new_tspans = []
+        for tspan in node.childNodes:
+            assert isinstance(tspan, Element)
+            text = tspan.childNodes[0]
+            assert isinstance(text, Text)
+            current = ""
+            for char in text.data:
+                if is_combining(char):
+                    current += char
+                    continue
+                t = doc.createTextNode(current + char)
+                current = ""
+                newspan = tspan.cloneNode(False)
+                assert isinstance(newspan, Element)
+                newspan.setAttribute("id", self.new_id("clone_tspan"))
+                for child in list(newspan.childNodes):
+                    newspan.removeChild(child)
+                newspan.appendChild(t)
+                new_tspans.append(newspan)
+
+        for old in list(node.childNodes):
+            node.removeChild(old)
+
+        for i, tspan in enumerate(new_tspans):
+            node.appendChild(tspan)
+
+        return clone

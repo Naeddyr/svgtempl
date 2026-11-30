@@ -7,7 +7,7 @@ from svgtempl.actions import Act
 from svgtempl.svg import get_rotation, get_scale_y
 from svgtempl.xml import get_id, get_styles
 from svgtempl.text import parse_markup, Style
-from xml.dom.minidom import Element
+from xml.dom.minidom import Element, Text
 from typing import Callable, Literal, ParamSpec, TypeVar, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -152,20 +152,6 @@ class Selection:
             assert size is not None
             size = size * scale
 
-            if any(
-                child.tagName == "textPath"
-                for child in node.childNodes
-                if isinstance(child, Element)
-            ):
-                assert len(node.childNodes) == 1
-                textpath = node.childNodes[0]
-                assert isinstance(textpath, Element)
-                node = textpath
-
-            # remove filler text from original
-            for rm_n in copy(node.childNodes):
-                node.removeChild(rm_n)
-
             # Handle {} templates:
             text = TEMPLATE_BRACKETS_RE.sub(self.card.bracket_handler, text)
 
@@ -173,14 +159,46 @@ class Selection:
             spans: list[tuple[Style, str]] = parse_markup(text)
 
             # Add new tspan and content nodes
-            icon_placements = self.card.add_tspans(
+            icon_placements, clone = self.card.add_tspans(
                 node, spans, bold, italic, bold_italic
             )
 
+            # CHECKING FOR CUTOFF TEXT
+            # The clone has all tspans broken up into characters
+            # (glyphs + combining chars), then we just check if `query-all`
+            # returns their id. if not, it's not being rendered -> text cutoff
+
+            text_id = node.getAttribute("id")
+            check_ids = []
+            id_char_map = {}
+            for tspan in clone.getElementsByTagName("tspan"):
+                tspanid = tspan.getAttribute("id")
+                cur = ""
+                for txtel in tspan.childNodes:
+                    assert isinstance(txtel, Text)
+                    cur += txtel.data
+
+                id_char_map[tspanid] = cur
+                check_ids.append(tspanid)
+
+            cutoffs = []
+            with self.card.inkscape(read_only=True) as ink:
+                q = ink.query()
+                for id in check_ids:
+                    if id not in q:
+                        cutoffs.append(id_char_map[id])
+                if len(cutoffs) > 0:
+                    print(
+                        f"Text is cut off! {text_id=} is missing characters "
+                        f"[{''.join(cutoffs)}]"
+                    )
+
+            clone_parent = clone.parentNode
+            assert clone_parent is not None
+            clone_parent.removeChild(clone)
+
             for k, v in icon_placements.items():
                 text_icons_args[k] = (v, size)
-
-            # Change the node's style so that text wraps?
 
             # Return node because we did stuff to it
             new_set.append(node)
@@ -296,6 +314,8 @@ class Selection:
         for k, (v, height) in dest_to_icon_map.items():
             # Dimensions of the bounding box of the left zero-area bookend.
             # (This is x, y, 0, 0 because the bookend is a zero-width char.)
+            if k + "_r" not in q:
+                continue
             ldim = q[k + "_l"]
             # Dimensions of the bounding box of the placeholder middle glyph
             dim = q[k]
@@ -321,3 +341,27 @@ class Selection:
             dests.add_icons(icon_id)
 
         return type(self)([])
+
+    def check_if_queryable(self) -> None:
+        not_found = []
+        with self.card.inkscape() as ink:
+            q = ink.query()
+            for node in self.nodes:
+                id = node.getAttribute("id")
+                if id not in q:
+                    text = []
+                    id = node.getAttribute("id")
+                    for t in node.childNodes:
+                        if not isinstance(t, Text):
+                            continue
+                        if t.data == "〇":
+                            text.append("[ICON_PLACEHOLDER]")
+                        elif t.data == "\u200b":
+                            text.append("[BOOKEND]")
+                        else:
+                            text.append(t.data)
+                    not_found.append((id, "".join(text)))
+        if len(not_found) == 0:
+            return None
+
+        print(f"Some tspans did not render at all! {dict(not_found)}")
