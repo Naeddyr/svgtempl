@@ -26,7 +26,6 @@ def print_cards(
     if amounts is not None:
         new_paths = []
         for p in card_paths:
-            print(f"{p=}")
             if p in amounts:
                 new_paths.extend(amounts[p] * [p])
         card_paths = new_paths

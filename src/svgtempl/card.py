@@ -44,7 +44,10 @@ class Card:
         self.doc = parseString(card_template)
 
         self._proc = inkproc
+        self._proc.card = self
         self._comm_file = comm_file
+        self.args = args
+
         # Pass the Selection class to Card, or if you want to subclass
         # Selection to add more template_funcs or similar, then pass the
         # subclass ("UserSelection" or something like that) instead.

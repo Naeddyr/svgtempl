@@ -109,9 +109,9 @@ class InkscapeProcess:
         # writing input into stdin as a an action)
 
         if (
-            self.card is not None
-            and self.card._lock is False
-            and no_lock_check is False
+            (self.card is not None)
+            and (self.card._lock is False)
+            and (no_lock_check is False)
         ):
             raise Exception(
                 "Did you mean to run this action outside of an "

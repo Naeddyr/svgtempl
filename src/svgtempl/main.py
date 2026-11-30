@@ -26,8 +26,8 @@ def main() -> int:
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument(
         "--templates",
-        "-t",
         "--template",
+        "-t",
         type=Path,
         nargs="+",
         help="""The SVG template file(s) to be filled in and modified. If
@@ -88,8 +88,6 @@ def main() -> int:
 
 
 def run(args) -> int:
-    print(args)
-    print("RUN")
     templates = args.templates
     if templates is None or len(templates) == 0:
         templates = [Path("template.svg")]
@@ -102,7 +100,6 @@ def run(args) -> int:
             card_templates[template.name] = f.read()
     # WIP: enable the use of several different templates that can be switched
     # between as needed.
-
     data = args.data
     if data is None:
         for p in ("data.ods",):  # "data.csv", excel?
@@ -158,14 +155,13 @@ def run(args) -> int:
 
     inkproc = InkscapeProcess(template)
     spreadsheet_data = Spreadsheet(data)
-    print(f"{inkproc=}, {spreadsheet_data.rows=}")
     cards = []
     for i, row in enumerate(spreadsheet_data.rows):
         with tempfile.NamedTemporaryFile(
             mode="w+", suffix=".svg", dir=get_tempdir()
         ) as ink_communication_file:
             for card in user_script(
-                row, card_templates, inkproc, ink_communication_file
+                row, card_templates, inkproc, ink_communication_file, args
             ):
                 card.finalize()
                 cards.append(card)
@@ -174,7 +170,6 @@ def run(args) -> int:
     print_amounts: dict[Path, int] = {}
     with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         card_cache = Path(d_string)
-        print(card_cache)
         for i, card in enumerate(cards):
             fnum = str(i + 1).rjust(padding, "0")
             card_path = card_cache / f"{fnum}.svg"
@@ -188,7 +183,6 @@ def run(args) -> int:
             inkproc.load(card_path)
             inkproc.export_page(png_path)
 
-        print(f"{print_amounts=}")
         if args.export_cards is not True:
             print_cards(
                 page_template, card_cache, outdir, inkproc, print_amounts
