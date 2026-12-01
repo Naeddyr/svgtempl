@@ -290,26 +290,46 @@ class Selection:
         icon_id = get_id(icon_el)
 
         # anchor_pairs: list[tuple[str, str, float]] = []
-        rotations: dict[str, float] = {}
+        rotations: dict[str, tuple[float, set[str]]] = {}
         for node in self.nodes:
             dest_id = get_id(node)
+            classes_ = node.getAttribute("class")
+            if classes_ is not None:
+                classes = set(s.strip() for s in classes_.split())
             rotation = get_rotation(node)
-            rotations[dest_id] = rotation
+            rotations[dest_id] = rotation, classes
 
         with self.card.inkscape() as ink:
-            for dest, rot in rotations.items():
-                id = ink.clone(icon_id)
+            for dest, (rot, classes) in rotations.items():
+                clone_id = ink.clone(icon_id)
+
+                # Flipping
+                for active in self.active_classes:
+                    for clss in classes:
+                        if clss.startswith(active + "--"):
+                            if clss == active + "--flip_h":
+                                ink.flip_horizontal(clone_id)
+                            elif clss == active + "--flip_v":
+                                ink.flip_vertical(clone_id)
+
+                # Resize
                 if rot != 0.0:
+                    # Get an unrotated destination so we resize correctly.
+                    # For alignment doesn't matter, center stays center.
                     derotator = ink.clone(dest)
                     ink.rotate(derotator, -rot)
                     resizer = derotator
                 else:
                     resizer = dest
-                ink.resize_to(id, resizer)
+                ink.resize_to(clone_id, resizer)
                 if resizer != dest:
                     ink.remove(resizer)
-                ink.align(id, dest)
-                ink.rotate(id, rot)
+
+                # Align to center
+                ink.align(clone_id, dest)
+
+                # Rotate around center
+                ink.rotate(clone_id, rot)
 
         return self
 

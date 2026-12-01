@@ -291,6 +291,14 @@ class InkscapeProcess:
         with self.select(ids):
             self.action(Act.ROTATE, str(rot))
 
+    def flip_horizontal(self, ids: str | list[str] | tuple[str]) -> None:
+        with self.select(ids):
+            self.action(Act.OBJECT_FLIP_HORIZONTAL)
+
+    def flip_vertical(self, ids: str | list[str] | tuple[str]) -> None:
+        with self.select(ids):
+            self.action(Act.OBJECT_FLIP_VERTICAL)
+
     def resize_to(self, id: str, target: str) -> None:
         qs = self.query()
         assert (
