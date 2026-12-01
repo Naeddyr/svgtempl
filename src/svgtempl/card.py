@@ -9,7 +9,8 @@ from svgtempl.spreadsheet import DataCell
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from xml.dom.minidom import Document, Element, Text, parseString
+from xml.dom.expatbuilder import parseString
+from xml.dom.minidom import Document, Element, Text
 from typing import Callable, Generator
 
 TemplateFunction = Callable[..., "Selection"]
@@ -43,7 +44,7 @@ class Card:
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
-        self.doc = parseString(inject_dtd(card_template))
+        self.doc = parseString(inject_dtd(card_template), namespaces=False)
 
         self._proc = inkproc
         self._proc.card = self
@@ -118,11 +119,12 @@ class Card:
         root = self.root.nodes[0]
 
         doc = root.ownerDocument
-        assert doc is not None
+        assert isinstance(doc, Document)
         layer = doc.createElement("g")
-        layer.setAttribute("id", WORKING_LAYER_ID)
-        layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         root.appendChild(layer)
+        layer.setAttribute("id", WORKING_LAYER_ID)
+        layer.setIdAttribute("id")
+        layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         self.tb_removed.append(WORKING_LAYER_ID)
 
     def get_working_layer(self) -> Element:
@@ -176,7 +178,9 @@ class Card:
 
     def parse_comm_file(self) -> None:
         self._comm_file.seek(0)
-        self.doc = parseString(inject_dtd(self._comm_file.read()))
+        self.doc = parseString(
+            inject_dtd(self._comm_file.read()), namespaces=False
+        )
         self._comm_file.seek(0)
 
     def write_comm_file(self) -> None:
@@ -296,15 +300,16 @@ class Card:
                 # We can identify a glyph locations bookends by their suffixes
                 id_left, id_right = tspan_id + "_l", tspan_id + "_r"
                 left.setAttribute("id", id_left)
+                left.setIdAttribute("id")
                 right.setAttribute("id", id_right)
+                right.setIdAttribute("id")
                 # Add a short tspan with a big glyph
                 t.data = "〇"
-                id_attr = doc.createAttribute("id")
-                id_attr.value = tspan_id
-                tspan.setAttributeNode(id_attr)
                 tspan.setAttribute(
                     "style", "fill-opacity:0.0;stroke-opacity:0.0"
                 )
+                tspan.setAttribute("id", tspan_id)
+                tspan.setIdAttribute("id")
 
                 # record id, and text should be icon id
                 ret[tspan_id] = text.strip()
@@ -347,6 +352,7 @@ class Card:
         cursor_id = self.new_id("cursor")
         cursor = doc.createElement("rect")
         cursor.setAttribute("id", cursor_id)
+        cursor.setIdAttribute("id")
         cursor.setAttribute("style", "opacity:0.3;")
 
         cx = dim.x + dim.width / 2
@@ -380,6 +386,7 @@ class Card:
         assert clone is not None
         clone_id = clone.getAttribute("id") + "_clone"
         clone.setAttribute("id", clone_id)
+        clone.setIdAttribute("id")
 
         if is_on_path is True:
             node = clone.childNodes[0]
@@ -402,6 +409,7 @@ class Card:
                 newspan = tspan.cloneNode(False)
                 assert isinstance(newspan, Element)
                 newspan.setAttribute("id", self.new_id("clone_tspan"))
+                newspan.setIdAttribute("id")
                 for child in list(newspan.childNodes):
                     newspan.removeChild(child)
                 newspan.appendChild(t)

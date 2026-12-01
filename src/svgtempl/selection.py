@@ -102,14 +102,10 @@ class Selection:
         if isinstance(ids, str):
             ids = [ids]
         new_set = []
-        for node in self.nodes:
-            for sn in node.getElementsByTagName("*"):
-                if (snid := sn.getAttribute("id")) in ids:
-                    assert snid not in new_set, (
-                        f"There should be exactly 1 element with an id "
-                        f"{snid=}, but found more"
-                    )
-                    new_set.append(sn)
+        for id in ids:
+            node = self.card.doc.getElementById(id)
+            if isinstance(node, Element):
+                new_set.append(node)
         return type(self)(new_set)
 
     def find_class(self, class_tag: str | list[str]) -> "Selection":
@@ -239,6 +235,9 @@ class Selection:
         value and returns a string based on it."""
         for node in self.nodes:
             for k, v in attribs.items():
+                assert (
+                    k != "id"
+                ), "Do not change or add ids with `set_attrib()`"
                 if not isinstance(v, str):  # how do you check for a function
                     node.setAttribute(k, v(node.getAttribute(k)))
                 else:

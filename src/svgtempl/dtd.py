@@ -3,7 +3,7 @@
 # else we need to assign ids manually with `setIdAttribute()`
 from xml.dom.minidom import Document
 
-parts = ["\n<!DOCTYPE html [\n"]
+parts = ["\n<!DOCTYPE svg [\n"]
 prefix = "<!ATTLIST "
 suffix = " id ID #IMPLIED>\n"
 end = "]>\n"
