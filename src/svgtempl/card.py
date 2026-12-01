@@ -9,6 +9,7 @@ from svgtempl.spreadsheet import DataCell
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
+from svgtempl.xml import set_id
 from xml.dom.expatbuilder import parseString
 from xml.dom.minidom import Document, Element, Text
 from typing import Callable, Generator
@@ -122,8 +123,7 @@ class Card:
         assert isinstance(doc, Document)
         layer = doc.createElement("g")
         root.appendChild(layer)
-        layer.setAttribute("id", WORKING_LAYER_ID)
-        layer.setIdAttribute("id")
+        set_id(layer, WORKING_LAYER_ID)
         layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         self.tb_removed.append(WORKING_LAYER_ID)
 
@@ -299,17 +299,14 @@ class Card:
                 right.appendChild(empty2)
                 # We can identify a glyph locations bookends by their suffixes
                 id_left, id_right = tspan_id + "_l", tspan_id + "_r"
-                left.setAttribute("id", id_left)
-                left.setIdAttribute("id")
-                right.setAttribute("id", id_right)
-                right.setIdAttribute("id")
+                set_id(left, id_left)
+                set_id(right, id_right)
                 # Add a short tspan with a big glyph
                 t.data = "〇"
                 tspan.setAttribute(
                     "style", "fill-opacity:0.0;stroke-opacity:0.0"
                 )
-                tspan.setAttribute("id", tspan_id)
-                tspan.setIdAttribute("id")
+                set_id(tspan, tspan_id)
 
                 # record id, and text should be icon id
                 ret[tspan_id] = text.strip()
@@ -351,8 +348,7 @@ class Card:
 
         cursor_id = self.new_id("cursor")
         cursor = doc.createElement("rect")
-        cursor.setAttribute("id", cursor_id)
-        cursor.setIdAttribute("id")
+        set_id(cursor, cursor_id)
         cursor.setAttribute("style", "opacity:0.3;")
 
         cx = dim.x + dim.width / 2
@@ -385,8 +381,7 @@ class Card:
         clone = original.cloneNode(deep=True)
         assert clone is not None
         clone_id = clone.getAttribute("id") + "_clone"
-        clone.setAttribute("id", clone_id)
-        clone.setIdAttribute("id")
+        set_id(clone, clone_id)
 
         if is_on_path is True:
             node = clone.childNodes[0]
@@ -408,8 +403,7 @@ class Card:
                 current = ""
                 newspan = tspan.cloneNode(False)
                 assert isinstance(newspan, Element)
-                newspan.setAttribute("id", self.new_id("clone_tspan"))
-                newspan.setIdAttribute("id")
+                set_id(newspan, self.new_id("clone_tspan"))
                 for child in list(newspan.childNodes):
                     newspan.removeChild(child)
                 newspan.appendChild(t)

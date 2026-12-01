@@ -114,3 +114,8 @@ def direct_ancestors(node: Element) -> list[Element]:
     while isinstance((n := n.parentNode), Element):
         ret.append(n)
     return ret
+
+
+def set_id(node: Element, id: str) -> None:
+    node.setAttribute("id", id)
+    node.setIdAttribute("id")
