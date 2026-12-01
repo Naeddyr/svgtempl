@@ -2,13 +2,14 @@ import re
 
 from argparse import Namespace
 from contextlib import contextmanager
+from svgtempl.dtd import inject_dtd, remove_dtd
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from xml.dom.minidom import Document, Element, Text, parse, parseString
+from xml.dom.minidom import Document, Element, Text, parseString
 from typing import Callable, Generator
 
 TemplateFunction = Callable[..., "Selection"]
@@ -42,7 +43,7 @@ class Card:
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
-        self.doc = parseString(card_template)
+        self.doc = parseString(inject_dtd(card_template))
 
         self._proc = inkproc
         self._proc.card = self
@@ -175,12 +176,13 @@ class Card:
 
     def parse_comm_file(self) -> None:
         self._comm_file.seek(0)
-        self.doc = parse(self._comm_file)
+        self.doc = parseString(inject_dtd(self._comm_file.read()))
         self._comm_file.seek(0)
 
     def write_comm_file(self) -> None:
         self._comm_file.seek(0)
         self._comm_file.truncate()
+        remove_dtd(self.doc)
         self.doc.writexml(self._comm_file)
         self._comm_file.flush()
 

@@ -94,6 +94,7 @@ def inject_dtd(text: str) -> str:
 
 def remove_dtd(doc: Document) -> None:
     dtd = doc.doctype
+    doc.doctype = None
     if dtd is None:
         return
     doc.removeChild(dtd)

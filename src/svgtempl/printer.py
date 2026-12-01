@@ -5,6 +5,7 @@
 import argparse
 import tempfile
 
+from svgtempl.dtd import remove_dtd
 from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from pathlib import Path
@@ -64,6 +65,7 @@ def print_cards(
         for i, page in enumerate(page_nodes):
             fnum = str(i + 1).rjust(padding, "0")
             page_path = svg_cache / f"{fnum}.svg"
+            remove_dtd(page)
             with page_path.open("w") as f:
                 page.writexml(f)
 

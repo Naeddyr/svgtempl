@@ -4,6 +4,7 @@ import sys
 import tempfile
 
 from svgtempl.card import Card
+from svgtempl.dtd import remove_dtd
 from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.printer import print_cards
@@ -182,14 +183,20 @@ def run(args) -> int:
         card_cache = Path(d_string)
         for i, card in enumerate(cards):
             fnum = str(i + 1).rjust(padding, "0")
+
             card_path = card_cache / f"{fnum}.svg"
             if args.export_cards is True:
                 png_path = outdir / f"{fnum}.png"
             else:
                 png_path = card_cache / f"{fnum}.png"
+
             print_amounts[png_path] = card.copies
+
+            remove_dtd(card.doc)
+
             with card_path.open("w") as f:
                 card.doc.writexml(f)
+
             inkproc.load(card_path)
             inkproc.export_page(png_path)
 
