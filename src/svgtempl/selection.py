@@ -48,6 +48,7 @@ class Selection:
     def __init__(
         self,
         nodes: list[Element] | tuple[Element] | Element,
+        classes: set[str] | list[str] | tuple[str, ...] | str = set(),
     ):
         self._instances.add(self)
 
@@ -62,6 +63,13 @@ class Selection:
                 new_nodes.append(x)
 
         self.nodes: tuple[Element, ...] = tuple(new_nodes)
+
+        if isinstance(classes, str):
+            classes = {classes}
+        elif isinstance(classes, (tuple, list)):
+            classes = set(classes)
+
+        self.active_classes = classes
 
     def id_list(self) -> tuple[str, ...]:
         ret = []
@@ -98,7 +106,11 @@ class Selection:
     # Selection object, with a set of XML nodes to be affected by
     # the next method call.
 
-    def find_ids(self, ids: list[str] | tuple[str, ...] | str) -> "Selection":
+    def find_ids(
+        self,
+        ids: list[str] | tuple[str, ...] | str,
+        active_classes: set[str] = set(),
+    ) -> "Selection":
         if isinstance(ids, str):
             ids = [ids]
         new_set = []
@@ -106,7 +118,7 @@ class Selection:
             node = self.card.doc.getElementById(id)
             if isinstance(node, Element):
                 new_set.append(node)
-        return type(self)(new_set)
+        return type(self)(new_set, active_classes)
 
     def find_class(self, class_tag: str | list[str]) -> "Selection":
         new_set = []
@@ -115,7 +127,7 @@ class Selection:
                 for sn in node.getElementsByTagName("*"):
                     if class_tag in sn.getAttribute("class").split():
                         new_set.append(sn)
-            return type(self)(new_set)
+            return type(self)(new_set, self.active_classes | {class_tag})
         else:
             for node in self.nodes:
                 for sn in node.getElementsByTagName("*"):
@@ -123,7 +135,7 @@ class Selection:
                         if snclass in class_tag:
                             new_set.append(sn)
                             break
-            return type(self)(new_set)
+            return type(self)(new_set, self.active_classes | set(class_tag))
 
     find_classes = find_class
 
@@ -132,21 +144,21 @@ class Selection:
         for node in self.nodes:
             if class_tag in node.getAttribute("class").split():
                 new_set.append(node)
-        return type(self)(new_set)
+        return type(self)(new_set, self.active_classes | {class_tag})
 
     def find_elements(self, element_tag: str) -> "Selection":
         new_set = []
         for node in self.nodes:
             for sn in node.getElementsByTagName(element_tag):
                 new_set.append(sn)
-        return type(self)(new_set)
+        return type(self)(new_set, self.active_classes)
 
     def filter_element(self, element_tag: str) -> "Selection":
         new_set = []
         for node in self.nodes:
             if node.tagName == element_tag:
                 new_set.append(node)
-        return type(self)(new_set)
+        return type(self)(new_set, self.active_classes)
 
     @inkscape_lock
     def set_text_ink(self, text: str) -> "Selection":
@@ -268,7 +280,8 @@ class Selection:
                     assert len(args) == 2
                     inkscape.action(action, str(args[0]), str(args[1]))
 
-        return self.card.root.find_ids(ids)
+        self.nodes = self.card.root.find_ids(ids).nodes
+        return self
 
     @inkscape_lock
     def add_icons_ink(self, icon_id: str) -> "Selection":
@@ -314,12 +327,13 @@ class Selection:
             classes = set((node.getAttribute("class") or "").split())
             classes.remove(clss)
             node.setAttribute("class", " ".join(sorted(classes)))
+        self.active_classes - {clss}
         return self
 
     def text_icons_ink(
         self,
         dest_to_icon_map: dict[str, tuple[str, float]],
-    ) -> "Selection":
+    ) -> None:
         with self.card.inkscape() as ink:
             q = ink.query()
 
@@ -350,11 +364,9 @@ class Selection:
             icon_to_dest[v].append(cursor_id)
 
         for icon_id, dv in icon_to_dest.items():
-            dests = self.card.root.find_ids(dv)
+            dests = self.card.root.find_ids(dv, self.active_classes)
 
             dests.add_icons_ink(icon_id)
-
-        return type(self)([])
 
     def check_if_queryable(self) -> None:
         not_found = []
@@ -376,6 +388,6 @@ class Selection:
                             text.append(t.data)
                     not_found.append((id, "".join(text)))
         if len(not_found) == 0:
-            return None
+            return
 
         print(f"Some tspans did not render at all! {dict(not_found)}")
