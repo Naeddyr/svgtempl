@@ -10,9 +10,18 @@ from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
 from svgtempl.xml import set_id
-from xml.dom.expatbuilder import parseString
+from xml.dom.expatbuilder import ElementInfo, parseString
 from xml.dom.minidom import Document, Element, Text
 from typing import Callable, Generator
+
+# Monkey-patching this allows us to use parseString from expatbuilder
+# even when we shouldn't, so that we can use parse DTDs, so that we
+# can use getElementById... Google Ai Mode has led me around and around,
+# hallucinating bugs in the source, while the bug was caused by it suggesting
+# using expatbuilder in ways it wasn't meant to.
+ElementInfo.isIdNS = lambda self, auri, aname: self.isId(  # type: ignore
+    (auri, aname)  # type: ignore
+)
 
 TemplateFunction = Callable[..., "Selection"]
 

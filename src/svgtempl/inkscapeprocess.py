@@ -254,7 +254,7 @@ class InkscapeProcess:
             Act.EXPORT_DPI,
             str(self.card.args.dpi),
             Act.EXPORT_DO,
-            no_lock_check=True
+            no_lock_check=True,
         )
         return
 
