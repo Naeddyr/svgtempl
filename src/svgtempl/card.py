@@ -2,7 +2,6 @@ import re
 
 from argparse import Namespace
 from contextlib import contextmanager
-from svgtempl.dtd import inject_dtd, remove_dtd
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
@@ -10,18 +9,8 @@ from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
 from svgtempl.xml import set_id
-from xml.dom.expatbuilder import ElementInfo, parseString
-from xml.dom.minidom import Document, Element, Text
+from xml.dom.minidom import Document, Element, Text, parseString, parse
 from typing import Callable, Generator
-
-# Monkey-patching this allows us to use parseString from expatbuilder
-# even when we shouldn't, so that we can use parse DTDs, so that we
-# can use getElementById... Google Ai Mode has led me around and around,
-# hallucinating bugs in the source, while the bug was caused by it suggesting
-# using expatbuilder in ways it wasn't meant to.
-ElementInfo.isIdNS = lambda self, auri, aname: self.isId(  # type: ignore
-    (auri, aname)  # type: ignore
-)
 
 TemplateFunction = Callable[..., "Selection"]
 
@@ -54,7 +43,7 @@ class Card:
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
-        self.doc = parseString(inject_dtd(card_template), namespaces=False)
+        self.doc = self.parse(card_template)
 
         self._proc = inkproc
         self._proc.card = self
@@ -186,27 +175,39 @@ class Card:
         return ret
 
     def parse_comm_file(self) -> None:
-        self._comm_file.seek(0)
-        self.doc = parseString(
-            inject_dtd(self._comm_file.read()), namespaces=False
-        )
-        self._comm_file.seek(0)
+        self.doc = self.parse(self._comm_file)
+
+    def parse(self, f) -> Document:
+        if isinstance(f, str):
+            doc = parseString(f)
+        else:
+            f.seek(0)
+            doc = parse(f)
+            f.seek(0)
+        for node in doc.getElementsByTagName("*"):
+            node.setIdAttribute("id")
+        return doc
 
     def write_comm_file(self) -> None:
-        self._comm_file.seek(0)
-        self._comm_file.truncate()
-        remove_dtd(self.doc)
-        self.doc.writexml(self._comm_file)
-        self._comm_file.flush()
+        self.write_file(self._comm_file)
+
+    def write_file(self, f) -> None:
+        f.seek(0)
+        f.truncate()
+        self.doc.writexml(f)
+        f.flush()
 
     def comm_file_export(self) -> None:
+        self.file_export(self._comm_file)
+
+    def file_export(self, f) -> None:
         # I don't think this truncation before letting Inkscape export is
         # necessary, but I'm adding `seek`, `truncate` and `flush` everywhere
         # I can atm, so here goes.
-        self._comm_file.seek(0)
-        self._comm_file.truncate()
-        self._proc.export_page(self._comm_file.name)
-        self._comm_file.seek(0)
+        f.seek(0)
+        f.truncate()
+        self._proc.export_page(f.name)
+        f.seek(0)
 
     @contextmanager
     def inkscape(
