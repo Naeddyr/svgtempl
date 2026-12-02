@@ -36,7 +36,7 @@ class DisableableSelfAwareMethod(Protocol):
     def __call__(
         self,
         *args: Any,
-        disable_emptiness_check: bool,
+        disable_emptiness_check: bool = False,
         **kwargs: Any,
     ) -> Any:
         ...
@@ -126,18 +126,21 @@ class Selection:
 
         self.active_classes = classes
 
+    @assert_not_empty
     def id_list(self) -> tuple[str, ...]:
         ret = []
         for node in self.nodes:
             ret.append(node.getAttribute("id"))
         return tuple(ret)
 
+    @assert_not_empty
     def store_as(self, key: str) -> "Selection":
         # Convenience func to save ids if you don't want to interrupt a
         # function class chain
         self.store[key] = self.id_list()
         return self
 
+    @assert_not_empty
     def retrieve(self, key: str) -> "Selection":
         return self.card.root.find_ids(self.store[key])
 
@@ -161,6 +164,7 @@ class Selection:
     # Selection object, with a set of XML nodes to be affected by
     # the next method call.
 
+    @assert_not_empty
     def find_ids(
         self,
         ids: list[str] | tuple[str, ...] | str,
@@ -175,6 +179,7 @@ class Selection:
                 new_set.append(node)
         return type(self)(new_set, active_classes)
 
+    @assert_not_empty
     def find_class(self, class_tag: str | list[str]) -> "Selection":
         new_set = []
         if isinstance(class_tag, str):
@@ -194,6 +199,7 @@ class Selection:
 
     find_classes = find_class
 
+    @assert_not_empty
     def filter_class(self, class_tag: str) -> "Selection":
         new_set = []
         for node in self.nodes:
@@ -201,6 +207,7 @@ class Selection:
                 new_set.append(node)
         return type(self)(new_set, self.active_classes | {class_tag})
 
+    @assert_not_empty
     def find_elements(self, element_tag: str) -> "Selection":
         new_set = []
         for node in self.nodes:
@@ -208,6 +215,7 @@ class Selection:
                 new_set.append(sn)
         return type(self)(new_set, self.active_classes)
 
+    @assert_not_empty
     def filter_element(self, element_tag: str) -> "Selection":
         new_set = []
         for node in self.nodes:
@@ -216,6 +224,7 @@ class Selection:
         return type(self)(new_set, self.active_classes)
 
     @inkscape_lock
+    @assert_not_empty
     def set_text_ink(self, text: str) -> "Selection":
         new_set = []
         # get styles
@@ -286,6 +295,7 @@ class Selection:
     @inkscape_lock
     def remove(self) -> "Selection":
         self.card.tb_removed.extend(self.id_list())
+        self.nodes = tuple()
         return self
 
     def _remove(self) -> None:
@@ -294,6 +304,7 @@ class Selection:
                 par.removeChild(node)
 
     @inkscape_lock
+    @assert_not_empty
     def set_attrib(
         self, attribs: dict[str, str | Callable[[str], str]]
     ) -> "Selection":
@@ -312,6 +323,7 @@ class Selection:
         return self
 
     @inkscape_lock
+    @assert_not_empty
     def _simple_transform_ink(
         self,
         action: Literal[Act.ROTATE, Act.TRANSLATE, Act.SCALE],
