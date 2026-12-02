@@ -8,35 +8,88 @@ from svgtempl.svg import get_rotation, get_scale_y
 from svgtempl.xml import get_id, get_styles
 from svgtempl.text import parse_markup, Style
 from xml.dom.minidom import Element, Text
-from typing import Callable, Literal, ParamSpec, TypeVar, TYPE_CHECKING
+from typing import (
+    cast,
+    Any,
+    Callable,
+    Literal,
+    Protocol,
+    TypeVar,
+    TYPE_CHECKING,
+)
 from weakref import WeakSet
 
 if TYPE_CHECKING:
     from svgtempl.card import Card
 
 
-T = TypeVar("T")
-P = ParamSpec("P")
+# https://stackoverflow.com/a/69528375
+class SelfAwareMethod(Protocol):
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        ...
+
+
+_SelfAwareMethod = TypeVar("_SelfAwareMethod", bound=SelfAwareMethod)
+
+
+class DisableableSelfAwareMethod(Protocol):
+    def __call__(
+        self,
+        *args: Any,
+        disable_emptiness_check: bool,
+        **kwargs: Any,
+    ) -> Any:
+        ...
+
+
+_DisableableSelfAwareMethod = TypeVar(
+    "_DisableableSelfAwareMethod", bound=DisableableSelfAwareMethod
+)
+
 TEMPLATE_BRACKETS_RE = re.compile(r"(?<!\\){([^{]*?)(?<!\\)}")
 
 
-def inkscape_lock(f: Callable[P, T]) -> Callable[P, T]:
+def inkscape_lock(f: SelfAwareMethod) -> SelfAwareMethod:
     """Prevent users and other code from manipulating Selections when
     Inkscape is doing changes at the same time."""
 
     @wraps(f)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-        # This seems really hard or impossible to annotate sensibly
-        # args[0] should always be "self"
-        if args[0].card._lock is True:  # type: ignore
+    def wrapper(self, *args: Any, **kwargs: Any) -> Any:
+        if self.card._lock is True:  # type: ignore
             raise Exception(
-                f"Inkscape context: do not run `{f.__name__}()` "
+                f"Inkscape context: do "
+                f"not run `{f.__name__}()` "  # type: ignore
                 "inside an Inkscape context block because its "
                 "result will be overridden when Inkscape finishes."
             )
-        return f(*args, **kwargs)
+        return f(self, *args, **kwargs)
 
     return wrapper
+
+
+def assert_not_empty(
+    f: SelfAwareMethod,
+) -> DisableableSelfAwareMethod:
+    """ """
+
+    @wraps(f)
+    def wrapper(
+        self,
+        *args: Any,
+        disable_emptiness_check: bool = False,
+        **kwargs: Any,
+    ) -> Any:
+        if disable_emptiness_check is False and len(self.nodes) == 0:
+            raise Exception(
+                f"Selection has no nodes: "
+                f"when calling `{f.__name__}`, "  # type: ignore
+                f"self.nodes was empty, either because an update after "
+                "calling Inkscape could not find nodes with old IDs, "
+                "or because another function filtered away everything."
+            )
+        return f(self, *args, **kwargs)
+
+    return cast(DisableableSelfAwareMethod, wrapper)
 
 
 class Selection:
@@ -286,6 +339,7 @@ class Selection:
         return self
 
     @inkscape_lock
+    @assert_not_empty
     def add_icons_ink(self, icon_id: str) -> "Selection":
         icon = self.card.root.find_ids(icon_id)
         icon_el = icon.nodes[0]
