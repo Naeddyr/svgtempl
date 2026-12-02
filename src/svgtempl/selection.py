@@ -2,6 +2,7 @@ import math
 import re
 
 from collections import defaultdict
+from functools import wraps
 from svgtempl.actions import Act
 from svgtempl.svg import get_rotation, get_scale_y
 from svgtempl.xml import get_id, get_styles
@@ -23,6 +24,7 @@ def inkscape_lock(f: Callable[P, T]) -> Callable[P, T]:
     """Prevent users and other code from manipulating Selections when
     Inkscape is doing changes at the same time."""
 
+    @wraps(f)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         # This seems really hard or impossible to annotate sensibly
         # args[0] should always be "self"
