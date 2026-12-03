@@ -169,6 +169,9 @@ def run(args) -> int:
             mode="w+", suffix=".svg", dir=get_tempdir()
         ) as ink_communication_file:
             card: Card
+            row = {k: v for k, v in row.items() if v.data}
+            if not row:
+                continue
             for card in user_script(
                 row, card_templates, inkproc, ink_communication_file, args
             ):

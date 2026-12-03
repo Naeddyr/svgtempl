@@ -354,6 +354,8 @@ class Selection:
     @assert_not_empty
     def add_icons_ink(self, icon_id: str) -> "Selection":
         icon = self.card.root.find_ids(icon_id)
+        if len(icon.nodes) < 1:
+            raise Exception(f"Could not find icon '{icon_id}'")
         icon_el = icon.nodes[0]
         icon_id = get_id(icon_el)
 

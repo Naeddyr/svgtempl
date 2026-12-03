@@ -29,7 +29,7 @@ def get_styles(
 
     if size_str := main_style.get("font-size", None):
         unit = Unit.PX
-        suffix = size_str.strip("012345789.")
+        suffix = size_str.strip("0123456789.")
         # Python 3.10 hack to check if a value is found in an enum
         # Python 3.12 has this as just `s in Unit`.
         if suffix in Unit._value2member_map_ or suffix == "":
