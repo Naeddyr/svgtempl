@@ -3,7 +3,7 @@ import unicodedata
 
 from enum import Flag, auto
 
-FORMATTING_CHARS_RE = re.compile(r"(\\.|\\$|\*|_|¤)")
+FORMATTING_CHARS_RE = re.compile(r"(\\.|\\$|\*|_|¤|\n)")
 
 
 class Style(Flag):
@@ -39,6 +39,7 @@ def parse_markup(
             if len(s) == 1:
                 pass
             elif s == "\\n":
+                state = Style.NONE
                 current.append("\n")
             else:
                 current.append(s[1:])
@@ -46,6 +47,8 @@ def parse_markup(
             state ^= Style.BOLD
         elif s == "_":
             state ^= Style.ITALIC
+        elif s == "\n":
+            state = Style.NONE
         else:
             current.append(s)
 
