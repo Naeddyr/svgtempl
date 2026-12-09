@@ -36,7 +36,11 @@ def parse_markup(
         elif put_icon is True:
             icon = s
         elif s.startswith("\\"):
-            if len(s) >= 2:
+            if len(s) == 1:
+                pass
+            elif s == "\\n":
+                current.append("\n")
+            else:
                 current.append(s[1:])
         elif s == "*":
             state ^= Style.BOLD
