@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.spreadsheet import DataCell
+from svgtempl.svg import get_layer, extract_element
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
@@ -435,10 +436,28 @@ class Card:
 
         return clone
 
-    def import_element(self, layerid: str, node: Element) -> Element:
+    def copy_into_layer(self, node: Element | None, layerid: str) -> Element:
+        assert node is not None
         layer = self.doc.getElementById(layerid)
         assert layer is not None
+        assert self.doc.getElementById(node.getAttribute("id")) is not None
         imported_node = self.doc.importNode(node, deep=True)
+        layer.appendChild(imported_node)
+        return imported_node
+
+    def import_from_doc(
+        self, import_doc: Document, elid: str, layerid: str
+    ) -> Element:
+        el = extract_element(import_doc, elid)
+        assert self.doc.getElementById(el.getAttribute("id")) is None, (
+            f"Importing element failed: document "
+            f"'{self.doc.documentElement.getAttribute('id')}' "  # type: ignore
+            f"already has an element '{elid}'"
+            )
+
+        layer = get_layer(self.doc, layerid)
+        imported_node = self.doc.importNode(el, deep=True)
+        imported_node.setIdAttribute("id")
         layer.appendChild(imported_node)
         return imported_node
 

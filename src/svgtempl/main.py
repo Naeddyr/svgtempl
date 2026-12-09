@@ -11,6 +11,7 @@ from svgtempl.spreadsheet import Spreadsheet
 from inspect import isgeneratorfunction
 from pathlib import Path
 from shutil import which
+from xml.dom.minidom import Document, parseString
 
 
 def main() -> int:
@@ -31,10 +32,14 @@ def main() -> int:
         "-t",
         type=Path,
         nargs="+",
-        help="""The SVG template file(s) to be filled in and modified. If
-        you provide several files, you must have a `template` field in your
-        data so that the program can choose the correct one. The name of the
-        template should be the file-name of the template""",
+        help="""The SVG template file(s) to be filled in and modified.""",
+    )
+    run_parser.add_argument(
+        "--imports",
+        "-i",
+        type=Path,
+        nargs="+",
+        help="""SVG files with elements that can be imported, like icons.""",
     )
     run_parser.add_argument(
         "--outdir",
@@ -104,8 +109,50 @@ def run(args) -> int:
         if not (template.is_file() and template.suffix == ".svg"):
             print("Please provide an SVG file as your card template")
             return 1
+        xmlstring = None
         with open(template) as f:
-            card_templates[template.name] = f.read()
+            xmlstring = f.read()
+        assert xmlstring is not None and xmlstring.strip() != ""
+
+        # Preprocess templates here
+
+        doc = parseString(xmlstring)
+        root = doc.documentElement
+        assert root is not None
+        doc_id = root.getAttribute("id")
+        if doc_id == "svg1":
+            root.setAttribute("id", template.name)
+
+        card_templates[template.name] = doc.toxml()
+
+    imports = args.imports
+    if imports is None:
+        imports = []
+    import_templates: dict[str, Document] = {}
+
+    for template in imports:
+        if not (template.is_file() and template.suffix == ".svg"):
+            print("Please provide an SVG file as your import template")
+            return 1
+        xmlstring = None
+        with open(template) as f:
+            xmlstring = f.read()
+        assert xmlstring is not None and xmlstring.strip() != ""
+
+        # Preprocess templates here
+
+        doc = parseString(xmlstring)
+        root = doc.documentElement
+        assert root is not None
+        doc_id = root.getAttribute("id")
+        if doc_id == "svg1":
+            root.setAttribute("id", template.name)
+
+        for node in doc.getElementsByTagName("*"):
+            node.setIdAttribute("id")
+
+        import_templates[template.name] = doc
+
     # WIP: enable the use of several different templates that can be switched
     # between as needed.
     data = args.data
@@ -173,7 +220,12 @@ def run(args) -> int:
             if not row:
                 continue
             for card in user_script(
-                row, card_templates, inkproc, ink_communication_file, args
+                row,
+                card_templates,
+                import_templates,
+                inkproc,
+                ink_communication_file,
+                args,
             ):
                 card.finalize()
                 cards.append(card)
@@ -217,10 +269,6 @@ def init(args) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    exit(main())
-
-
 def import_from_path(module_name: str, file_path: str):
     # taken straight from https://docs.python.org/3/library/importlib.html
     spec = importlib.util.spec_from_file_location(module_name, file_path)
@@ -231,3 +279,7 @@ def import_from_path(module_name: str, file_path: str):
     assert loader is not None
     loader.exec_module(module)
     return module
+
+
+if __name__ == "__main__":
+    exit(main())

@@ -3,7 +3,7 @@ import re
 
 from svgtempl.types import Point, Matrix, Transform
 from svgtempl.xml import direct_ancestors
-from xml.dom.minidom import Element
+from xml.dom.minidom import Document, Element
 
 # matrix(xyz fsdf sdfsdf)
 TRANSFORM_CALLS_RE = re.compile(r"(\w+)\(([^)]*)\)")
@@ -111,3 +111,40 @@ def decompose_matrix(m: Matrix) -> Transform:
     #         rotation: skewX // rotation is the same as skew x
     #     };
     # }
+
+
+def extract_element(doc: Document, elid: str | None = None) -> Element:
+    if elid is None:
+        ret = doc.documentElement
+    else:
+        ret = doc.getElementById(elid)
+    assert isinstance(doc.documentElement, Element)
+    assert ret is not None, (
+        f"Could not find element with id '{elid}' in "
+        f"document '{doc.documentElement.getAttribute('id')}'"
+    )
+    return ret
+
+
+def get_layer(doc: Document, layerid: str) -> Element:
+    root = doc.documentElement
+    assert root is not None
+    if layer := doc.getElementById(layerid):
+        assert layer.tagName == "g"
+        assert layer.parentNode == root
+        return layer
+
+    ret = None
+    for node in root.childNodes:
+        if not isinstance(node, Element):
+            continue
+        if not node.tagName == "g":
+            continue
+        if (
+            node.getAttribute("inkscape:label").strip()
+            == layerid.strip()
+        ):
+            return node
+
+    assert ret is not None
+    return ret
