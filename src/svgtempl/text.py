@@ -49,6 +49,7 @@ def parse_markup(
             state ^= Style.ITALIC
         elif s == "\n":
             state = Style.NONE
+            current.append("\n")
         else:
             current.append(s)
 
