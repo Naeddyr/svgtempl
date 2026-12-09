@@ -1,4 +1,31 @@
-from typing import NamedTuple
+from argparse import Namespace
+from tempfile import _TemporaryFileWrapper
+from typing import Generator, NamedTuple, Protocol, TYPE_CHECKING
+from xml.dom.minidom import Document
+
+if TYPE_CHECKING:
+    from svgtempl.card import Card
+    from svgtempl.inkscapeprocess import InkscapeProcess
+    from svgtempl.spreadsheet import DataCell
+
+
+class UserScript(Protocol):
+    def __call__(
+        self,
+        row: dict[str, "DataCell"],
+        card_templates: dict[str, str],
+        import_templates: dict[str, Document],
+        inkproc: "InkscapeProcess",
+        ink_communication_file: _TemporaryFileWrapper,
+        args: Namespace,
+    ) -> Generator["Card", None, None]:
+        ...
+
+
+def userscript(f: UserScript) -> UserScript:
+    """This decorator should be used with the script provided by the
+    user to provide type checking in that function."""
+    return f
 
 
 class Dimensions(NamedTuple):
