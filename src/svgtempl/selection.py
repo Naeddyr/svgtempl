@@ -273,7 +273,8 @@ class Selection:
                         cutoffs.append(id_char_map[id])
                 if len(cutoffs) > 0:
                     print(
-                        f"Text is cut off! {text_id=} is missing characters "
+                        f"Text is cut off! {text_id=} {text=} "
+                        f"is missing characters: "
                         f"[{''.join(cutoffs)}]"
                     )
 

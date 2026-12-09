@@ -64,7 +64,7 @@ class DataCell:
         ret: list[str] = []
         for child in self.node.childNodes:
             ret.append(self._get_data_helper(child))
-        return "".join(ret)
+        return "".join(ret).strip()
 
     def _get_data_helper(self, node) -> str:
         ret: list[str] = []
@@ -75,6 +75,8 @@ class DataCell:
                 ret.append(child.data)
                 continue
             ret.append(self._get_data_helper(child))
+        if node.tagName == "text:p":
+            ret.append("\n")
         return "".join(ret)
 
     def get_int(self, default: int = 0) -> int:
