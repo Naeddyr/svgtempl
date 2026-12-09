@@ -387,8 +387,21 @@ class Selection:
                 if resizer != dest:
                     ink.remove(resizer)
 
+                halign = "hcenter"
+                valign = "vcenter"
                 # Align to center
-                ink.align(clone_id, dest)
+                for active in self.active_classes:
+                    for clss in classes:
+                        if clss.startswith(active + "--"):
+                            if clss == active + "--align_left":
+                                halign = "left"
+                            elif clss == active + "--align_right":
+                                halign = "right"
+                            elif clss == active + "--align_top":
+                                valign = "top"
+                            elif clss == active + "--align_bottom":
+                                valign = "bottom"
+                ink.align(clone_id, dest, horizontal=halign, vertical=valign)
 
                 # Rotate around center
                 ink.rotate(clone_id, rot)

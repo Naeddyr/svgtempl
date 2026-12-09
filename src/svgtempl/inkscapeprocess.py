@@ -279,13 +279,16 @@ class InkscapeProcess:
 
         return clone_id
 
-    def align(self, id: str, dest: str) -> None:
+    # XXX make these enums
+    def align(
+        self, id: str, dest: str, horizontal="hcenter", vertical="vcenter"
+    ) -> None:
         assert isinstance(id, str), "Align one thing at a time."
         assert isinstance(
             dest, str
         ), "You can have only one destination when aligning."
         with self.select((id, dest)):
-            self.action(Act.OBJECT_ALIGN, "hcenter", "vcenter", "last")
+            self.action(Act.OBJECT_ALIGN, horizontal, vertical, "last")
 
     def rotate(self, ids: str | list[str] | tuple[str], rot: float) -> None:
         with self.select(ids):
