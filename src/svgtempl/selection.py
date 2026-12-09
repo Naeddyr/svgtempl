@@ -178,22 +178,15 @@ class Selection:
         return type(self)(new_set, active_classes)
 
     @assert_not_empty
-    def find_class(self, class_tag: str | list[str]) -> "Selection":
+    def find_class(self, *class_tag: str) -> "Selection":
         new_set = []
-        if isinstance(class_tag, str):
-            for node in self.nodes:
-                for sn in node.getElementsByTagName("*"):
-                    if class_tag in sn.getAttribute("class").split():
+        for node in self.nodes:
+            for sn in node.getElementsByTagName("*"):
+                for snclass in sn.getAttribute("class").split():
+                    if snclass in class_tag:
                         new_set.append(sn)
-            return type(self)(new_set, self.active_classes | {class_tag})
-        else:
-            for node in self.nodes:
-                for sn in node.getElementsByTagName("*"):
-                    for snclass in sn.getAttribute("class").split():
-                        if snclass in class_tag:
-                            new_set.append(sn)
-                            break
-            return type(self)(new_set, self.active_classes | set(class_tag))
+                        break
+        return type(self)(new_set, self.active_classes | set(class_tag))
 
     find_classes = find_class
 
