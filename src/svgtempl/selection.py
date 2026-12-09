@@ -109,8 +109,6 @@ class Selection:
 
         if not isinstance(nodes, (list, tuple)):
             nodes = [nodes]
-        else:
-            nodes = nodes
 
         new_nodes = []
         for x in nodes:
@@ -420,6 +418,7 @@ class Selection:
         self.active_classes - {clss}
         return self
 
+    @inkscape_lock
     def text_icons_ink(
         self,
         dest_to_icon_map: dict[str, tuple[str, float]],
@@ -433,6 +432,7 @@ class Selection:
             # Dimensions of the bounding box of the left zero-area bookend.
             # (This is x, y, 0, 0 because the bookend is a zero-width char.)
             if k + "_r" not in q:
+                # Something's wrong and the later bookend is out of text bounds
                 continue
             ldim = q[k + "_l"]
             # Dimensions of the bounding box of the placeholder middle glyph

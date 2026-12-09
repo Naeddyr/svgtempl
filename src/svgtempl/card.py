@@ -9,7 +9,14 @@ from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
 from svgtempl.xml import set_id
-from xml.dom.minidom import Document, Element, Text, parseString, parse
+from xml.dom.minidom import (
+    Comment,
+    Document,
+    Element,
+    Text,
+    parseString,
+    parse,
+)
 from typing import Callable, Generator
 
 TemplateFunction = Callable[..., "Selection"]
@@ -115,10 +122,11 @@ class Card:
         # that was a pain to work with.
         # This working layer will be marked for deletion, and removed by
         # `finalize()`.
-        root = self.root.nodes[0]
-
-        doc = root.ownerDocument
+        root = self.doc.documentElement
+        assert root is not None
+        doc = self.doc
         assert isinstance(doc, Document)
+
         layer = doc.createElement("g")
         root.appendChild(layer)
         set_id(layer, WORKING_LAYER_ID)
@@ -426,3 +434,27 @@ class Card:
             node.appendChild(tspan)
 
         return clone
+
+    def import_element(self, layerid: str, node: Element) -> Element:
+        layer = self.doc.getElementById(layerid)
+        assert layer is not None
+        imported_node = self.doc.importNode(node, deep=True)
+        layer.appendChild(imported_node)
+        return imported_node
+
+    def make_layer(
+        self, layerid: str, above_this: Element | None = None
+    ) -> Element:
+        root: Element | None = self.doc.documentElement
+        assert root is not None
+        layer = self.doc.createElement("g")
+        set_id(layer, layerid)
+        layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
+        if above_this is not None:
+            before_this = above_this.nextSibling
+            assert isinstance(before_this, (Element, Comment, Text))
+        else:
+            before_this = None
+        root.insertBefore(layer, before_this)
+
+        return layer
