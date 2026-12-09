@@ -218,6 +218,7 @@ class Selection:
     @assert_not_empty
     def set_text_ink(self, text: str) -> "Selection":
         new_set = []
+        text_box_alignments = []
         # get styles
         text_icons_args: dict[str, tuple[str, float]] = {}
         for node in self.nodes:
@@ -258,6 +259,10 @@ class Selection:
                 id_char_map[tspanid] = cur
                 check_ids.append(tspanid)
 
+                if "vcenter" in (node.getAttribute("class") or "").split():
+                    text_box_id = self.card.make_cursor_box(node)
+                    text_box_alignments.append((text_id, text_box_id))
+
             cutoffs = []
             with self.card.inkscape(read_only=True) as ink:
                 q = ink.query()
@@ -282,6 +287,14 @@ class Selection:
             new_set.append(node)
         self.nodes = tuple(new_set)
         self.text_icons_ink(text_icons_args)
+        with self.card.inkscape() as ink:
+            for text_id, box_id in text_box_alignments:
+                ink.align(
+                    text_id,
+                    box_id,
+                    horizontal="left",
+                    vertical="vcenter",
+                )
         return self
 
     @inkscape_lock

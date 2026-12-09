@@ -9,7 +9,7 @@ from svgtempl.svg import get_layer, extract_element
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from svgtempl.xml import set_id
+from svgtempl.xml import get_css, set_id
 from xml.dom.minidom import (
     Comment,
     Document,
@@ -373,15 +373,6 @@ class Card:
         cx = dim.x + dim.width / 2
         cy = dim.y + dim.height / 2
 
-        # checkmark = Element("rect")
-        # checkmark.setAttribute("style", "fill:green")
-        # checkmark.setAttribute("x", str(cx))
-        # checkmark.setAttribute("y", str(cy))
-        # checkmark.setAttribute("width", "1.0")
-        # checkmark.setAttribute("height", "1.0")
-
-        # wl.appendChild(checkmark)
-
         cursor.setAttribute("x", str(cx - base_length / 2))
         cursor.setAttribute("y", str(cy - height / 2))
         cursor.setAttribute("width", str(base_length))
@@ -453,7 +444,7 @@ class Card:
             f"Importing element failed: document "
             f"'{self.doc.documentElement.getAttribute('id')}' "  # type: ignore
             f"already has an element '{elid}'"
-            )
+        )
 
         layer = get_layer(self.doc, layerid)
         imported_node = self.doc.importNode(el, deep=True)
@@ -477,3 +468,32 @@ class Card:
         root.insertBefore(layer, before_this)
 
         return layer
+
+    def make_cursor_box(self, node: Element) -> str:
+        wl = self.get_working_layer()
+        doc = wl.ownerDocument
+        assert doc is not None
+
+        text_css = get_css(node)
+        shape_inside_id = (
+            text_css["shape-inside"]
+            .strip()
+            .removeprefix("url(#")
+            .removesuffix(")")
+        )
+
+        text_transform = node.getAttribute("transform") or ""
+
+        cursor_id = self.new_id("text_box")
+        text_box = doc.getElementById(shape_inside_id)
+        assert text_box is not None
+        cursor = text_box.cloneNode(True)
+        assert cursor is not None
+        set_id(cursor, cursor_id)
+        cursor.setAttribute("style", "opacity:0.3;")
+        self.tb_removed.append(cursor_id)
+        cursor.setAttribute("transform", text_transform)
+
+        wl.appendChild(cursor)
+
+        return cursor_id
