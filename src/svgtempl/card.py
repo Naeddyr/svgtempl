@@ -37,7 +37,7 @@ def default_bracket_handler(m: re.Match) -> str:
 class Card:
     def __init__(
         self,
-        row_data: dict[str, DataCell],
+        row_data: Namespace,
         card_template: str,
         inkproc: InkscapeProcess,
         comm_file,

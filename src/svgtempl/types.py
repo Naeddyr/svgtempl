@@ -6,13 +6,12 @@ from xml.dom.minidom import Document
 if TYPE_CHECKING:
     from svgtempl.card import Card
     from svgtempl.inkscapeprocess import InkscapeProcess
-    from svgtempl.spreadsheet import DataCell
 
 
 class UserScript(Protocol):
     def __call__(
         self,
-        row: dict[str, "DataCell"],
+        data: Namespace,
         card_templates: dict[str, str],
         import_templates: dict[str, Document],
         inkproc: "InkscapeProcess",

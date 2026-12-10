@@ -1,5 +1,5 @@
-import argparse
 import zipfile
+from argparse import ArgumentParser, Namespace
 from xml.dom import minidom
 from xml.dom.minidom import CharacterData, Element, Text
 from pathlib import Path
@@ -30,13 +30,15 @@ class Spreadsheet:
                 row_list.append(cells)
         self.titles: tuple[str, ...] = tuple(c.data for c in row_list[0])
         # We ignore columns where the first cell (header) is empty
-        self.rows: list[dict[str, DataCell]] = [
-            {k: v for k, v in zip(self.titles, row) if k}
+        self.datacell_rows: list[dict[str, DataCell]] = [
+            {k: v for k, v in zip(self.titles, row) if k and v.data}
             for row in row_list[1:]
         ]
-        for drow in self.rows:
-            for k, v in drow.items():
-                v.column = k
+
+        self.rows: list[Namespace] = [
+            Namespace(**{k: v.data for k, v in row.items()})
+            for row in self.datacell_rows
+        ]
         self.titles = tuple(x for x in self.titles if x)
 
 
@@ -90,7 +92,7 @@ class DataCell:
             )
             return default
 
-    def float(self, default: float = 0.0) -> float:
+    def get_float(self, default: float = 0.0) -> float:
         try:
             return float(self.data)
         except Exception:
@@ -105,7 +107,7 @@ class DataCell:
 
 
 if __name__ == "__main__":
-    argparser = argparse.ArgumentParser()
+    argparser = ArgumentParser()
     argparser.add_argument("file", type=Path)
     args = argparser.parse_args()
     print(type(args.file), args.file)
