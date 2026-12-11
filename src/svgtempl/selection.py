@@ -292,7 +292,7 @@ class Selection:
                 ink.align(
                     text_id,
                     box_id,
-                    horizontal="left",
+                    horizontal="hcenter",
                     vertical="vcenter",
                 )
         return self
