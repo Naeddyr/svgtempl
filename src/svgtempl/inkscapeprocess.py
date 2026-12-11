@@ -287,8 +287,13 @@ class InkscapeProcess:
         assert isinstance(
             dest, str
         ), "You can have only one destination when aligning."
+        alignments = []
+        if horizontal is not None:
+            alignments.append(horizontal)
+        if vertical is not None:
+            alignments.append(vertical)
         with self.select((id, dest)):
-            self.action(Act.OBJECT_ALIGN, horizontal, vertical, "last")
+            self.action(Act.OBJECT_ALIGN, *alignments, "last")
 
     def rotate(self, ids: str | list[str] | tuple[str], rot: float) -> None:
         with self.select(ids):
