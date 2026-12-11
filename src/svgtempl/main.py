@@ -195,13 +195,14 @@ def run(args) -> int:
     inkproc = InkscapeProcess(template)
     spreadsheet_data = Spreadsheet(data)
     cards: list[Card] = []
+    print("Generating cards: ", end="")
     for i, row in enumerate(spreadsheet_data.rows):
         with tempfile.NamedTemporaryFile(
             mode="w+", suffix=".svg", dir=get_tempdir()
         ) as ink_communication_file:
-            card: Card
             if not row:
                 continue
+            card: Card
             for card in user_script(
                 row,
                 card_templates,
@@ -210,14 +211,17 @@ def run(args) -> int:
                 ink_communication_file,
                 args,
             ):
+                print(".", end="", flush=True)
                 card.finalize()
                 cards.append(card)
+    print()
 
     padding = len(str(len(cards)))
     print_amounts: dict[Path, int] = {}
     # Write cards and export page
     with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         card_cache = Path(d_string)
+        print("Exporting cards: ", end="")
         for i, card in enumerate(cards):
             fnum = str(i + 1).rjust(padding, "0")
 
@@ -234,6 +238,8 @@ def run(args) -> int:
 
             inkproc.load(card_path)
             inkproc.export_page(png_path)
+            print(".", end="", flush=True)
+        print()
 
         if args.export_cards is not True:
             print_cards(

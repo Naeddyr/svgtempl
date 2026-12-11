@@ -42,6 +42,7 @@ class Spreadsheet:
         self.titles = tuple(x for x in self.titles if x)
 
 
+# Deprecated? Just break down into data()
 class DataCell:
     def __init__(
         self,

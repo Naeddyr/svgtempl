@@ -39,6 +39,7 @@ def print_cards(
     assert page_capacity > 0, "Check that page template has image elements."
     page_nodes: list = []
 
+    print("Generating sheet: ", end="")
     for i in range(0, len(card_paths), page_capacity):
         cur_doc = minidom.parseString(template_string)
         image_frames = list(
@@ -57,6 +58,8 @@ def print_cards(
                     par.removeChild(frame)
 
         page_nodes.append(cur_doc)
+        print(".", end="", flush=True)
+    print()
 
     with tempfile.TemporaryDirectory(dir=get_tempdir()) as d_string:
         svg_cache = Path(d_string)
@@ -64,10 +67,11 @@ def print_cards(
         for i, page in enumerate(page_nodes):
             fnum = str(i + 1).rjust(padding, "0")
             page_path = svg_cache / f"{fnum}.svg"
-            
+
             with page_path.open("w") as f:
                 page.writexml(f)
 
+        print("Exporting sheet: ", end="")
         for i, page in enumerate(sorted(svg_cache.iterdir())):
             if page.suffix != ".svg":
                 continue
@@ -75,6 +79,8 @@ def print_cards(
             page_path = outdir / f"{fnum}.pdf"
             inkscape.load(page)
             inkscape.export_page(page_path)
+            print(".", end="", flush=True)
+        print()
 
 
 if __name__ == "__main__":
