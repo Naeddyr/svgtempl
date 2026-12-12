@@ -8,7 +8,7 @@ from svgtempl.svg import get_layer, extract_element
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from svgtempl.xml import get_css, set_css, set_id
+from svgtempl.xml import get_css, remove_child_nodes, set_css, set_id
 from xml.dom.minidom import (
     Comment,
     Document,
@@ -260,7 +260,7 @@ class Card:
             for text_el in self.doc.getElementsByTagName("text"):
                 text_ids.append(text_el.getAttribute("id"))
             for text_id in text_ids:
-                self.replace_element(old_doc, text_id)
+                self.replace_broken_tspans_with_old(old_doc, text_id)
 
             self._lock = False
             self.selection_type._update_instances()
@@ -311,8 +311,7 @@ class Card:
             is_on_path = False
 
         # Empty old placeholder text from template
-        for child in list(node.childNodes):
-            node.removeChild(child)
+        remove_child_nodes(node)
 
         for style, text in spans:
             tspan = doc.createElement("tspan")
@@ -456,13 +455,11 @@ class Card:
                 newspan = tspan.cloneNode(False)
                 assert isinstance(newspan, Element)
                 set_id(newspan, self.new_id("clone_tspan"))
-                for child in list(newspan.childNodes):
-                    newspan.removeChild(child)
+                remove_child_nodes(newspan)
                 newspan.appendChild(t)
                 new_tspans.append(newspan)
 
-        for old in list(node.childNodes):
-            node.removeChild(old)
+        remove_child_nodes(node)
 
         for i, tspan in enumerate(new_tspans):
             node.appendChild(tspan)
@@ -512,6 +509,28 @@ class Card:
                 el.setIdAttribute("id")
 
         return imported_node
+
+    def replace_broken_tspans_with_old(
+        self, old_doc: Document, elid: str
+    ) -> None:
+        # It is unlikely this function will be used for anything else, but if
+        # it does, rename it to something like "replace_element_children"
+        old_el = extract_element(old_doc, elid)
+        if old_el.getAttribute("data-modified-text") != "true":
+            return
+        new_container = self.doc.getElementById(elid)
+        assert new_container is not None
+        remove_child_nodes(new_container)
+        for child in old_el.childNodes:
+            if not isinstance(child, Element):
+                continue
+            imported_child = self.doc.importNode(child, deep=True)
+            imported_child.setIdAttribute("id")
+            new_container.appendChild(imported_child)
+
+        for el in new_container.getElementsByTagName("*"):
+            if el.getAttribute("id"):
+                el.setIdAttribute("id")
 
     def make_layer(
         self, layerid: str, above_this: Element | None = None

@@ -119,3 +119,9 @@ def direct_ancestors(node: Element) -> list[Element]:
 def set_id(node: Element, id: str) -> None:
     node.setAttribute("id", id)
     node.setIdAttribute("id")
+
+
+def remove_child_nodes(node: Element) -> None:
+    # This has bit me in the butt too much now...
+    for child in list(node.childNodes):
+        node.removeChild(child)

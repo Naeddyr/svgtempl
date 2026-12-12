@@ -229,6 +229,8 @@ class Selection:
             if node.tagName != "text":
                 continue
 
+            node.setAttribute("data-modified-text", "true")
+
             bold, italic, bold_italic, size = get_styles(node, self.card.conv)
             scale = get_scale_y(node)
             assert size is not None
