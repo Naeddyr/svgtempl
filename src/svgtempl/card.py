@@ -285,7 +285,13 @@ class Card:
         # Set text element's `line-height` to 0.0 so that we can have tspans
         # with line-heights smaller than the default 1.0
         css = get_css(txtnode)
-        line_height = float(css.get("line-height", "1.0").strip())
+        old_line_height = txtnode.getAttribute("data-old-line-height")
+        if old_line_height != "":
+            lh = old_line_height
+        else:
+            lh = css.get("line-height", "1.0")
+            txtnode.setAttribute("data-old-line-height", lh)
+        line_height = float(lh.strip())
         line_height_str = f"line-height: {line_height}"
         css["line-height"] = "0.0"
         set_css(txtnode, css)
