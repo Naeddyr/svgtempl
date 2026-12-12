@@ -279,7 +279,7 @@ class InkscapeProcess:
 
         return clone_id
 
-    # XXX make these enums
+    # XXX make these enum, make this variadic
     def align(
         self, id: str, dest: str, horizontal="hcenter", vertical="vcenter"
     ) -> None:

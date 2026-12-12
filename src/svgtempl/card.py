@@ -250,7 +250,19 @@ class Card:
 
         if read_only is not True:
             self._proc.export_page(self._comm_file.name)
+            old_doc = self.doc
             self.parse_comm_file()
+
+            # Inkscape recreates tspans, losing class and id information;
+            # we just replace the tspans with old ones, because with SVG2
+            # `shape-inside` word wrap, tspans don't get transformations
+            # anymore.
+            text_ids: list[str] = []
+            for text_el in self.doc.getElementsByTagName("text"):
+                text_ids.append(text_el.getAttribute("id"))
+            for text_id in text_ids:
+                self.replace_element(old_doc, text_id)
+
             self._lock = False
             self.selection_type._update_instances()
 
@@ -292,6 +304,9 @@ class Card:
             tspan = doc.createElement("tspan")
             t = doc.createTextNode(text)
             tspan.appendChild(t)
+
+            bland_tspan_id = self.new_id("misc_add_tspan")
+            set_id(tspan, bland_tspan_id)
 
             if style == Style.ICON:
                 # ICON GLYPH LOCATION
@@ -450,6 +465,25 @@ class Card:
         imported_node = self.doc.importNode(el, deep=True)
         imported_node.setIdAttribute("id")
         layer.appendChild(imported_node)
+        return imported_node
+
+    def replace_element(self, import_doc: Document, elid: str) -> Element:
+        el = extract_element(import_doc, elid)
+        imported_node = self.doc.importNode(el, deep=True)
+
+        replaced = self.doc.getElementById(elid)
+        assert replaced is not None
+
+        parent_node = replaced.parentNode
+        assert isinstance(parent_node, Element)
+        parent_node.insertBefore(imported_node, replaced)
+        parent_node.removeChild(replaced)
+
+        imported_node.setIdAttribute("id")
+        for el in imported_node.getElementsByTagName("*"):
+            if el.getAttribute("id"):
+                el.setIdAttribute("id")
+
         return imported_node
 
     def make_layer(

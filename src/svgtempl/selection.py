@@ -217,10 +217,14 @@ class Selection:
     @inkscape_lock
     @assert_not_empty
     def set_text_ink(self, text: str) -> "Selection":
-        new_set = []
-        text_box_alignments = []
         # get styles
         text_icons_args: dict[str, tuple[str, float]] = {}
+
+        # Parse text for light markup
+        spans: list[tuple[Style, str]] = parse_markup(text)
+
+        new_set = []
+        text_box_alignments = []
         for node in self.nodes:
             if node.tagName != "text":
                 continue
@@ -232,9 +236,6 @@ class Selection:
 
             # Handle {} templates:
             text = TEMPLATE_BRACKETS_RE.sub(self.card.bracket_handler, text)
-
-            # Parse text for light markup
-            spans: list[tuple[Style, str]] = parse_markup(text)
 
             # Add new tspan and content nodes
             icon_placements, clone = self.card.add_tspans(
@@ -259,13 +260,14 @@ class Selection:
                 id_char_map[tspanid] = cur
                 check_ids.append(tspanid)
 
-                if "vcenter" in (node.getAttribute("class") or "").split():
-                    text_box_id = self.card.make_cursor_box(node)
-                    text_box_alignments.append((text_id, text_box_id))
+            if "vcenter" in (node.getAttribute("class") or "").split():
+                text_box_id = self.card.make_cursor_box(node)
+                text_box_alignments.append((text_id, text_box_id))
 
             cutoffs = []
             with self.card.inkscape(read_only=True) as ink:
                 q = ink.query()
+                # XXX check out of bounds clipping too
                 for id in check_ids:
                     if id not in q:
                         cutoffs.append(id_char_map[id])
@@ -286,7 +288,6 @@ class Selection:
             # Return node because we did stuff to it
             new_set.append(node)
         self.nodes = tuple(new_set)
-        self.text_icons_ink(text_icons_args)
         with self.card.inkscape() as ink:
             for text_id, box_id in text_box_alignments:
                 ink.align(
@@ -295,6 +296,7 @@ class Selection:
                     horizontal=None,
                     vertical="vcenter",
                 )
+        self.text_icons_ink(text_icons_args)
         return self
 
     @inkscape_lock
