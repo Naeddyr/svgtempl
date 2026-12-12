@@ -4,12 +4,11 @@ from argparse import Namespace
 from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
-from svgtempl.spreadsheet import DataCell
 from svgtempl.svg import get_layer, extract_element
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from svgtempl.xml import get_css, set_id
+from svgtempl.xml import get_css, set_css, set_id
 from xml.dom.minidom import (
     Comment,
     Document,
@@ -275,12 +274,21 @@ class Card:
         bold: str,
         italic: str,
         bold_italic: str,
+        paragraph_gap_scale=0.2,
     ) -> tuple[dict[str, str], Element]:
         # No recursion, all flat tspans
         doc = txtnode.ownerDocument
         assert doc is not None
         ret = {}
         text_count = 0
+
+        # Set text element's `line-height` to 0.0 so that we can have tspans
+        # with line-heights smaller than the default 1.0
+        css = get_css(txtnode)
+        line_height = float(css.get("line-height", "1.0").strip())
+        line_height_str = f"line-height: {line_height}"
+        css["line-height"] = "0.0"
+        set_css(txtnode, css)
 
         if any(
             child.tagName == "textPath"
@@ -330,7 +338,15 @@ class Card:
                     doc.createElement("tspan"),
                 )
                 left.appendChild(empty1)
+                left.setAttribute(
+                    "style",
+                    "fill-opacity:0.0;stroke-opacity:0.0;" + line_height_str,
+                )
                 right.appendChild(empty2)
+                right.setAttribute(
+                    "style",
+                    "fill-opacity:0.0;stroke-opacity:0.0;" + line_height_str,
+                )
                 # We can identify a glyph locations bookends by their suffixes
                 id_left, id_right = tspan_id + "_l", tspan_id + "_r"
                 set_id(left, id_left)
@@ -338,7 +354,8 @@ class Card:
                 # Add a short tspan with a big glyph
                 t.data = "〇"
                 tspan.setAttribute(
-                    "style", "fill-opacity:0.0;stroke-opacity:0.0"
+                    "style",
+                    "fill-opacity:0.0;stroke-opacity:0.0;" + line_height_str,
                 )
                 set_id(tspan, tspan_id)
 
@@ -350,17 +367,21 @@ class Card:
                 continue
 
             text_count += len(text.strip())
-            if style == Style.NONE:
-                node.appendChild(tspan)
-                continue
             styleattr = doc.createAttribute("style")
-            if style == Style.BOLD:
-                styleattr.value = bold
-            elif style == Style.ITALIC:
-                styleattr.value = italic
-            elif style == Style.BOLD | Style.ITALIC:
-                styleattr.value = bold_italic
             tspan.setAttributeNode(styleattr)
+            if style == Style.NONE:
+                styleattr.value = line_height_str
+            elif style == Style.BOLD:
+                styleattr.value = bold + line_height_str
+            elif style == Style.ITALIC:
+                styleattr.value = italic + line_height_str
+            elif style == Style.BOLD | Style.ITALIC:
+                styleattr.value = bold_italic + line_height_str
+            elif style == Style.EMPTY:
+                # Empty whitespace line, for now let's just make it a halfline
+                css = get_css(tspan)
+                css["line-height"] = str(paragraph_gap_scale * line_height)
+                set_css(tspan, css)
             node.appendChild(tspan)
 
         clone = self._clone_and_split_tspans(txtnode, is_on_path=is_on_path)

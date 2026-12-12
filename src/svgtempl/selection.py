@@ -239,7 +239,11 @@ class Selection:
 
             # Add new tspan and content nodes
             icon_placements, clone = self.card.add_tspans(
-                node, spans, bold, italic, bold_italic
+                node,
+                spans,
+                bold,
+                italic,
+                bold_italic,
             )
 
             # CHECKING FOR CUTOFF TEXT

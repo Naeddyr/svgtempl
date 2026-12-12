@@ -11,6 +11,7 @@ class Style(Flag):
     BOLD = auto()
     ITALIC = auto()
     ICON = auto()
+    EMPTY = auto()  # Empty whitespace line
 
 
 def parse_markup(
@@ -41,6 +42,13 @@ def parse_markup(
             elif s == "\\n":
                 state = Style.NONE
                 current.append("\n")
+                # Empty line, second newline in "\n\n" or "\n\s*\n"
+                if current == ["\n"]:
+                    ret.append((Style.EMPTY, "".join(current)))
+                    current.clear()
+                else:
+                    ret.append((state, "".join(current)))
+                    current.clear()
             else:
                 current.append(s[1:])
         elif s == "*":
