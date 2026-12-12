@@ -335,7 +335,7 @@ class Card:
                 # its center.
                 tspan_id = self.new_id("cursor")
                 empty1, empty2 = (
-                    doc.createTextNode("\u200b"),
+                    doc.createTextNode("\u2060"),
                     doc.createTextNode("\u200b"),
                 )
                 left, right = (
