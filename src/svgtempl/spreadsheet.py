@@ -35,11 +35,16 @@ class Spreadsheet:
             for row in row_list[1:]
         ]
 
-        self.rows: list[Namespace] = [
-            Namespace(**{k: v.data for k, v in row.items()})
+        self.rows: list[RowNamespace] = [
+            RowNamespace(**{k: v.data for k, v in row.items()})
             for row in self.datacell_rows
         ]
         self.titles = tuple(x for x in self.titles if x)
+
+
+class RowNamespace(Namespace):
+    def get(self, k: str, default="") -> str:
+        return vars(self).get(k, default)
 
 
 # Deprecated? Just break down into data()
