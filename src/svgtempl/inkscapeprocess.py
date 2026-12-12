@@ -35,7 +35,7 @@ class InkscapeProcess:
             text=True,
             stdout=subprocess.PIPE,
             stdin=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             env=environ,
         )
         self.file = svgfile
@@ -240,9 +240,17 @@ class InkscapeProcess:
         res = self.action(Act.OPEN, str(f), no_lock_check=True)
 
         if len(res) > 0:
-            print("\n".join(res))
-            raise Exception("File failed to parse.")
-
+            for line in res:
+                if not line.strip():
+                    continue
+                assert self.card is not None
+                if (
+                    self.card.args.ignore_warnings is True
+                    and "WARNING **" in line
+                ):
+                    continue
+                print("\n".join(res))
+                raise Exception("File failed to parse.")
         return
 
     def export_page(self, f: Path | str) -> None:
