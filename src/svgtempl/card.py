@@ -484,13 +484,15 @@ class Card:
 
         if (
             old_el is not None
-            and old_el.getAttribute("data-already-imported") != ""
+            and old_el.getAttribute("data-already-imported") == "true"
         ):
             assert old_el is None, (
                 f"Importing element failed: document "
                 f"'{self.doc.documentElement.getAttribute('id')}' "  # type: ignore
                 f"already has an element '{elid}'"
             )
+        elif old_el is not None:
+            return old_el
 
         layer = get_layer(self.doc, layerid)
         imported_node = self.doc.importNode(el, deep=True)
