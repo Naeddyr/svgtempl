@@ -479,15 +479,23 @@ class Card:
         self, import_doc: Document, elid: str, layerid: str
     ) -> Element:
         el = extract_element(import_doc, elid)
-        assert self.doc.getElementById(el.getAttribute("id")) is None, (
-            f"Importing element failed: document "
-            f"'{self.doc.documentElement.getAttribute('id')}' "  # type: ignore
-            f"already has an element '{elid}'"
-        )
+
+        old_el = self.doc.getElementById(el.getAttribute("id"))
+
+        if (
+            old_el is not None
+            and old_el.getAttribute("data-already-imported") != ""
+        ):
+            assert old_el is None, (
+                f"Importing element failed: document "
+                f"'{self.doc.documentElement.getAttribute('id')}' "  # type: ignore
+                f"already has an element '{elid}'"
+            )
 
         layer = get_layer(self.doc, layerid)
         imported_node = self.doc.importNode(el, deep=True)
         imported_node.setIdAttribute("id")
+        imported_node.setAttribute("data-already-imported", "true")
         layer.appendChild(imported_node)
         return imported_node
 
