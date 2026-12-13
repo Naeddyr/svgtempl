@@ -38,6 +38,8 @@ URL_FUNC_RE = re.compile(r"\burl\(([^)]+)\)")
 
 
 def default_bracket_handler(m: re.Match) -> str:
+    # XXX currently we're just transforming {...} -> ¤...¤, which is
+    # the internal syntax for an icon image in text...
     contents = f"¤{m.group(1)}¤"
     # WIP
     return contents
@@ -60,7 +62,7 @@ class Card:
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
-        self.doc = self.parse(card_template)
+        self.doc: Document = self.parse(card_template)
 
         self._proc = inkproc
         self._proc.card = self
@@ -128,8 +130,16 @@ class Card:
 
         # a check to see if any Inkscape context is running:
         self._in_context = False
+
         self.working_layer_id = WORKING_LAYER_ID
+
         self.prepare_template()
+
+    @property
+    def root_element(self) -> Element:
+        root = self.doc.documentElement
+        assert root is not None
+        return root
 
     def prepare_template(self) -> None:
         # Add an empty g-element layer in the svg root element that can
@@ -139,10 +149,8 @@ class Card:
         # that was a pain to work with.
         # This working layer will be marked for deletion, and removed by
         # `finalize()`.
-        root = self.doc.documentElement
-        assert root is not None
+        root = self.root_element
         doc = self.doc
-        assert isinstance(doc, Document)
 
         layer = doc.createElement("g")
         root.appendChild(layer)
@@ -161,7 +169,7 @@ class Card:
         # all sorts of things are flying around. Maybe...
         self.root.find_ids(self.tb_removed)._remove()
 
-        # Check if any tspans are not visible anymore.
+        # Check if any tspans are not rendered.
         self.root.find_elements("tspan").check_if_queryable()
 
         # This "breaks" tspans into Inkscape "row"-tspans!

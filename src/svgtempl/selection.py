@@ -128,9 +128,9 @@ class Selection:
 
     @assert_not_empty
     def id_list(self) -> tuple[str, ...]:
-        ret = []
+        ret = set()
         for node in self.nodes:
-            ret.append(node.getAttribute("id"))
+            ret.add(node.getAttribute("id"))
         return tuple(ret)
 
     @assert_not_empty
