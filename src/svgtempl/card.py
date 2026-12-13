@@ -185,7 +185,6 @@ class Card:
         assert root is not None
         return root
 
-
     def new_id(self, orig: str | None = None) -> str:
         if orig is None:
             id = f"svgtempl_{self.cur_id}"
@@ -313,7 +312,6 @@ class Card:
         doc = txtnode.ownerDocument
         assert doc is not None
         ret = {}
-        text_count = 0
 
         # Set text element's `line-height` to 0.0 so that we can have tspans
         # with line-heights smaller than the default 1.0
@@ -372,28 +370,23 @@ class Card:
                 # calculate the size of the big glyph from its baseline to
                 # its center.
                 tspan_id = self.new_id("cursor")
-                empty1, empty2 = (
-                    doc.createTextNode("\u2060"),
-                    doc.createTextNode("\u200b"),
-                )
-                left, right = (
-                    doc.createElement("tspan"),
-                    doc.createElement("tspan"),
-                )
-                left.appendChild(empty1)
-                left.setAttribute(
-                    "style",
-                    "fill-opacity:0.0;stroke-opacity:0.0;" + line_height_str,
-                )
-                right.appendChild(empty2)
-                right.setAttribute(
-                    "style",
-                    "fill-opacity:0.0;stroke-opacity:0.0;" + line_height_str,
-                )
-                # We can identify a glyph locations bookends by their suffixes
-                id_left, id_right = tspan_id + "_l", tspan_id + "_r"
-                set_id(left, id_left)
-                set_id(right, id_right)
+
+                bookends = []
+
+                for char, id_suffix in (("\u2060", "_l"), ("\u200b", "_r")):
+                    textnode = doc.createTextNode(char)
+                    bookend = doc.createElement("tspan")
+                    bookend.appendChild(textnode)
+                    bookend.setAttribute(
+                        "style",
+                        "fill-opacity:0.0;stroke-opacity:0.0;"
+                        + line_height_str,
+                    )
+                    # We can identify a glyph locations bookends by their
+                    # suffixes
+                    bookend_id = tspan_id + id_suffix
+                    set_id(bookend, bookend_id)
+                    bookends.append(bookend)
                 # Add a short tspan with a big glyph
                 t.data = "〇"
                 tspan.setAttribute(
@@ -404,12 +397,11 @@ class Card:
 
                 # record id, and text should be icon id
                 ret[tspan_id] = text.strip()
-                node.appendChild(left)
+                node.appendChild(bookends[0])
                 node.appendChild(tspan)
-                node.appendChild(right)
+                node.appendChild(bookends[1])
                 continue
 
-            text_count += len(text.strip())
             styleattr = doc.createAttribute("style")
             tspan.setAttributeNode(styleattr)
             match style:
@@ -531,9 +523,12 @@ class Card:
             old_el is not None
             and old_el.getAttribute("data-already-imported") == "true"
         ):
+            assertion_id = (
+                self.doc.documentElement.getAttribute("id")  # type:ignore
+            )
             assert old_el is None, (
                 f"Importing element failed: document "
-                f"'{self.doc.documentElement.getAttribute('id')}' "  # type: ignore
+                f"'{assertion_id}' "
                 f"already has an element '{elid}'"
             )
         elif old_el is not None:
