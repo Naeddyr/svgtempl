@@ -357,18 +357,15 @@ class Selection:
             with inkscape.select(ids):
                 # perform the transform actions,
                 # so we don't need to do it manually
-                if action == Act.ROTATE:
-                    assert isinstance(args, float)
-                    inkscape.action(action, str(args))
-                elif action == Act.SCALE:
-                    assert isinstance(args, float)
-                    inkscape.action(action, str(args))
-                elif action == Act.TRANSLATE:
-                    assert isinstance(args, tuple)
-                    assert len(args) == 2
-                    inkscape.action(action, str(args[0]), str(args[1]))
+                match action:
+                    case Act.ROTATE | Act.SCALE:
+                        assert isinstance(args, float)
+                        inkscape.action(action, str(args))
+                    case Act.TRANSLATE:
+                        assert isinstance(args, tuple)
+                        assert len(args) == 2
+                        inkscape.action(action, str(args[0]), str(args[1]))
 
-        self.nodes = self.card.root_selection.find_ids(ids).nodes
         return self
 
     @inkscape_lock
