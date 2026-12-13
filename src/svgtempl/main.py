@@ -84,6 +84,12 @@ def main() -> int:
         when it loads files.""",
     )
     run_parser.add_argument(
+        "--ignore-missing-text",
+        action="store_true",
+        help="""When set, ignore warnings about characters that aren't
+        rendered when setting text.""",
+    )
+    run_parser.add_argument(
         "--dpi",
         type=int,
         default=300,

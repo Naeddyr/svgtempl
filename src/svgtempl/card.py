@@ -166,7 +166,8 @@ class Card:
         self.root_selection.find_ids(self.tb_removed)._remove()
 
         # Check if any tspans are not rendered.
-        self.root_selection.find_elements("tspan").check_if_queryable()
+        if self.args.ignore_missing_text is False:
+            self.root_selection.find_elements("tspan").check_if_queryable()
 
         # This "breaks" tspans into Inkscape "row"-tspans!
         self.add_hard_hyphens()
@@ -307,7 +308,7 @@ class Card:
         spans: list[tuple[Style, str]],
         font: FontStyle,
         paragraph_gap_scale=0.2,
-    ) -> tuple[dict[str, str], Element]:
+    ) -> tuple[dict[str, str], Element | None]:
         # No recursion, all flat tspans
         doc = txtnode.ownerDocument
         assert doc is not None
@@ -426,10 +427,15 @@ class Card:
                     )
             node.appendChild(tspan)
 
-        clone = self._clone_and_split_tspans(txtnode, is_on_path=is_on_path)
-        parent = txtnode.parentNode
-        assert isinstance(parent, Element)
-        parent.insertBefore(clone, txtnode)
+        if self.args.ignore_missing_text is False:
+            clone = self._clone_and_split_tspans(
+                txtnode, is_on_path=is_on_path
+            )
+            parent = txtnode.parentNode
+            assert isinstance(parent, Element)
+            parent.insertBefore(clone, txtnode)
+        else:
+            clone = None
 
         return ret, clone
 
@@ -437,14 +443,12 @@ class Card:
         self, dim: Dimensions, base_length: float, height: float, rot: float
     ) -> str:
         wl = self.get_working_layer()
-        doc = wl.ownerDocument
-        assert doc is not None
 
         assert base_length > 0.0
         assert height > 0.0
 
         cursor_id = self.new_id("cursor")
-        cursor = doc.createElement("rect")
+        cursor = self.doc.createElement("rect")
         set_id(cursor, cursor_id)
         cursor.setAttribute("style", "opacity:0.3;")
 
@@ -464,6 +468,9 @@ class Card:
     def _clone_and_split_tspans(
         self, original: Element, is_on_path=False
     ) -> Element:
+        """Create individual tspans out of each characters, so that we can
+        check, using Inkscape.query(), whether those characters get rendered.
+        A bit expensive, but useful for diagnostics."""
         doc = original.ownerDocument
         assert doc is not None
         clone = original.cloneNode(deep=True)

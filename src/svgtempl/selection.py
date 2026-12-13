@@ -249,45 +249,54 @@ class Selection:
                 paragraph_gap_scale=paragraph_gap_scale,
             )
 
+            text_id = get_id(node)
+
             # CHECKING FOR CUTOFF TEXT
             # The clone has all tspans broken up into characters
             # (glyphs + combining chars), then we just check if `query-all`
             # returns their id. if not, it's not being rendered -> text cutoff
 
-            text_id = get_id(node)
-            check_ids = []
-            id_char_map = {}
-            for tspan in clone.getElementsByTagName("tspan"):
-                tspanid = get_id(tspan)
-                cur = ""
-                for txtel in tspan.childNodes:
-                    assert isinstance(txtel, Text)
-                    cur += txtel.data
+            if (
+                self.card.args.ignore_missing_text is False
+                and clone is not None
+            ):
+                check_ids = []
+                id_char_map = {}
+                for tspan in clone.getElementsByTagName("tspan"):
+                    tspanid = get_id(tspan)
+                    cur = ""
+                    for txtel in tspan.childNodes:
+                        assert isinstance(txtel, Text)
+                        cur += txtel.data
 
-                id_char_map[tspanid] = cur
-                check_ids.append(tspanid)
+                    id_char_map[tspanid] = cur
+                    check_ids.append(tspanid)
 
             if "vcenter" in (node.getAttribute("class") or "").split():
                 text_box_id = self.card.make_cursor_box(node)
                 text_box_alignments.append((text_id, text_box_id))
 
-            cutoffs = []
-            with self.card.inkscape(read_only=True) as ink:
-                q = ink.query()
-                # XXX check out of bounds clipping too
-                for id in check_ids:
-                    if id not in q:
-                        cutoffs.append(id_char_map[id])
-                if len(cutoffs) > 0:
-                    print(
-                        f"Text is cut off! {text_id=} {text=} "
-                        f"is missing characters: "
-                        f"[{''.join(cutoffs)}]"
-                    )
+            if (
+                self.card.args.ignore_missing_text is False
+                and clone is not None
+            ):
+                cutoffs = []
+                with self.card.inkscape(read_only=True) as ink:
+                    q = ink.query()
+                    # XXX check out of bounds clipping too
+                    for id in check_ids:
+                        if id not in q:
+                            cutoffs.append(id_char_map[id])
+                    if len(cutoffs) > 0:
+                        print(
+                            f"Text is cut off! {text_id=} {text=} "
+                            f"is missing characters: "
+                            f"[{''.join(cutoffs)}]"
+                        )
 
-            clone_parent = clone.parentNode
-            assert clone_parent is not None
-            clone_parent.removeChild(clone)
+                clone_parent = clone.parentNode
+                assert clone_parent is not None
+                clone_parent.removeChild(clone)
 
             for k, v in icon_placements.items():
                 text_icons_args[k] = (v, size)
