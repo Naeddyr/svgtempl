@@ -102,12 +102,14 @@ class Selection:
 
     def __init__(
         self,
-        nodes: list[Element] | tuple[Element] | Element,
+        nodes: set[Element] | list[Element] | tuple[Element] | Element,
         classes: set[str] | list[str] | tuple[str, ...] | str = set(),
     ):
         self._instances.add(self)
 
-        if not isinstance(nodes, (list, tuple)):
+        if isinstance(nodes, set):
+            nodes = list(nodes)
+        elif not isinstance(nodes, (list, tuple)):
             nodes = [nodes]
 
         new_nodes = []
@@ -165,16 +167,16 @@ class Selection:
     @assert_not_empty
     def find_ids(
         self,
-        ids: list[str] | tuple[str, ...] | str,
+        ids: set[str] | list[str] | tuple[str, ...] | str,
         active_classes: set[str] = set(),
     ) -> "Selection":
         if isinstance(ids, str):
-            ids = [ids]
-        new_set = []
+            ids = {ids}
+        new_set: set[Element] = set()
         for id in ids:
             node = self.card.doc.getElementById(id)
             if isinstance(node, Element):
-                new_set.append(node)
+                new_set.add(node)
         return type(self)(new_set, active_classes)
 
     @assert_not_empty

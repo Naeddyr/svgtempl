@@ -83,13 +83,20 @@ class Card:
                 ),
                 {"card": self},
             )
+
         if text_bracket_handler is not None:
             self.bracket_handler = text_bracket_handler
         else:
             self.bracket_handler = default_bracket_handler
+
+        # Index to generate new ids for elements; we're not doing anything
+        # fancy, just incrementing. It's boring, and the numbers don't mean
+        # anything, but it works to prevent collisions, unless the user
+        # imports something with `_svgtempl_` in it... So don't do that.
         self.cur_id = 0
+
         # How many times to duplicate this card when printing
-        # If this information is in the spreadsheet, modify this inside self
+        # If this information is in the spreadsheet, modify this inside
         self.copies = copies
 
         # Meta-dicts for different element relationships. Keys and values
