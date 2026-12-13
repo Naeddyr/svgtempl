@@ -394,11 +394,12 @@ class Selection:
                 # Flipping
                 for active in self.active_classes:
                     for clss in classes:
-                        if clss.startswith(active + "--"):
-                            if clss == active + "--flip_h":
-                                ink.flip_horizontal(clone_id)
-                            elif clss == active + "--flip_v":
-                                ink.flip_vertical(clone_id)
+                        if not clss.startswith(active + "--"):
+                            continue
+                        if clss == active + "--flip_h":
+                            ink.flip_horizontal(clone_id)
+                        elif clss == active + "--flip_v":
+                            ink.flip_vertical(clone_id)
 
                 # Resize
                 if rot != 0.0:
@@ -406,26 +407,25 @@ class Selection:
                     # For alignment doesn't matter, center stays center.
                     derotator = ink.clone(dest)
                     ink.rotate(derotator, -rot)
-                    resizer = derotator
+                    ink.resize_to(clone_id, derotator)
                 else:
-                    resizer = dest
-                ink.resize_to(clone_id, resizer)
-                if resizer != dest:
-                    ink.remove(resizer)
+                    ink.resize_to(clone_id, dest)
 
                 halign = "hcenter"
                 valign = "vcenter"
                 # Align to center
                 for active in self.active_classes:
                     for clss in classes:
-                        if clss.startswith(active + "--"):
-                            if clss == active + "--align_left":
+                        if not clss.startswith(active + "--"):
+                            continue
+                        match clss.removeprefix(active):
+                            case "--align_left":
                                 halign = "left"
-                            elif clss == active + "--align_right":
+                            case "--align_right":
                                 halign = "right"
-                            elif clss == active + "--align_top":
+                            case "--align_top":
                                 valign = "top"
-                            elif clss == active + "--align_bottom":
+                            case "--align_bottom":
                                 valign = "bottom"
                 ink.align(clone_id, dest, horizontal=halign, vertical=valign)
 
