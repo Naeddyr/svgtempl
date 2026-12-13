@@ -309,7 +309,7 @@ class Selection:
 
     @inkscape_lock
     def remove(self) -> "Selection":
-        self.card.tb_removed.extend(self.id_list())
+        self.card.tb_removed.update(set(self.id_list()))
         self.nodes = tuple()
         return self
 

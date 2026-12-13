@@ -115,7 +115,7 @@ class Card:
         self.anchors: dict[str, str] = {}
 
         # Element ids that are marked to be removed at the end of the process.
-        self.tb_removed: list[str] = []
+        self.tb_removed: set[str] = set()
 
         self.units: Unit = self.get_measurement_units()
         self.conv = CONVERSIONS[self.units]
@@ -148,7 +148,7 @@ class Card:
         root.appendChild(layer)
         set_id(layer, WORKING_LAYER_ID)
         layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
-        self.tb_removed.append(WORKING_LAYER_ID)
+        self.tb_removed.add(WORKING_LAYER_ID)
 
     def get_working_layer(self) -> Element:
         wl = self.root.find_ids(WORKING_LAYER_ID)
@@ -635,7 +635,7 @@ class Card:
         assert cursor is not None
         set_id(cursor, cursor_id)
         cursor.setAttribute("style", "opacity:0.3;")
-        self.tb_removed.append(cursor_id)
+        self.tb_removed.add(cursor_id)
         cursor.setAttribute("transform", text_transform)
 
         wl.appendChild(cursor)
