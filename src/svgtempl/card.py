@@ -370,6 +370,10 @@ class Card:
                 # they sandwich; we can use them to find rotations and
                 # calculate the size of the big glyph from its baseline to
                 # its center.
+                # Later: The left one is \u2060 so that it attaches to
+                # the middle-part when it would otherwise be left on the
+                # row above... this also brings down the previous word down
+                # to the next row.
                 tspan_id = self.new_id("cursor")
 
                 bookends = []
@@ -455,11 +459,14 @@ class Card:
         cx = dim.x + dim.width / 2
         cy = dim.y + dim.height / 2
 
-        cursor.setAttribute("x", str(cx - base_length / 2))
-        cursor.setAttribute("y", str(cy - height / 2))
-        cursor.setAttribute("width", str(base_length))
-        cursor.setAttribute("height", str(height))
-        cursor.setAttribute("transform", f"rotate({rot} {cx} {cy})")
+        for k, v in {
+            "x": str(cx - base_length / 2),
+            "y": str(cy - height / 2),
+            "width": str(base_length),
+            "height": str(height),
+            "transform": f"rotate({rot} {cx} {cy})",
+        }.items():
+            cursor.setAttribute(k, v)
 
         wl.appendChild(cursor)
 
