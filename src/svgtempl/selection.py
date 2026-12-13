@@ -216,7 +216,7 @@ class Selection:
 
     @inkscape_lock
     @assert_not_empty
-    def set_text_ink(self, text: str, paragraph_gap_scale=0.2) -> "Selection":
+    def set_text(self, text: str, paragraph_gap_scale=0.2) -> "Selection":
         # get styles
         text_icons_args: dict[str, tuple[str, float]] = {}
 
@@ -310,7 +310,7 @@ class Selection:
                     horizontal=None,
                     vertical="vcenter",
                 )
-        self.text_icons_ink(text_icons_args)
+        self.text_icons(text_icons_args)
         return self
 
     @inkscape_lock
@@ -345,7 +345,7 @@ class Selection:
 
     @inkscape_lock
     @assert_not_empty
-    def _simple_transform_ink(
+    def _simple_transform(
         self,
         action: Literal[Act.ROTATE, Act.TRANSLATE, Act.SCALE],
         args: float | tuple[float, float],
@@ -373,7 +373,7 @@ class Selection:
 
     @inkscape_lock
     @assert_not_empty
-    def add_icons_ink(self, icon_id: str) -> "Selection":
+    def add_icons(self, icon_id: str) -> "Selection":
         icon_el = self.card.doc.getElementById(icon_id)
         assert icon_el is not None
         icon_id = get_id(icon_el)
@@ -452,7 +452,7 @@ class Selection:
         return self
 
     @inkscape_lock
-    def text_icons_ink(
+    def text_icons(
         self,
         dest_to_icon_map: dict[str, tuple[str, float]],
     ) -> None:
@@ -489,7 +489,7 @@ class Selection:
         for icon_id, dv in icon_to_dest.items():
             dests = self.card.root_selection.find_ids(dv, self.active_classes)
 
-            dests.add_icons_ink(icon_id)
+            dests.add_icons(icon_id)
 
     def check_if_queryable(self) -> None:
         not_found = []
