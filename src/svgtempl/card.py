@@ -155,8 +155,9 @@ class Card:
         self.tb_removed.add(WORKING_LAYER_ID)
 
     def get_working_layer(self) -> Element:
-        wl = self.root_selection.find_ids(WORKING_LAYER_ID)
-        return wl.nodes[0]
+        wl = self.doc.getElementById(WORKING_LAYER_ID)
+        assert wl is not None
+        return wl
 
     def finalize(self) -> Document:
         # Remove marked elements as a cleanup step at the very end.

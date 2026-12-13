@@ -107,17 +107,17 @@ class Selection:
     ):
         self._instances.add(self)
 
-        if isinstance(nodes, set):
-            nodes = list(nodes)
-        elif not isinstance(nodes, (list, tuple)):
-            nodes = [nodes]
+        if isinstance(nodes, (tuple, list)):
+            nodes = set(nodes)
+        elif not isinstance(nodes, set):
+            nodes = {nodes}
 
         new_nodes = []
         for x in nodes:
             if x not in new_nodes:
                 new_nodes.append(x)
 
-        self.nodes: tuple[Element, ...] = tuple(new_nodes)
+        self.nodes: set[Element] = set(new_nodes)
 
         if isinstance(classes, str):
             classes = {classes}
@@ -127,11 +127,11 @@ class Selection:
         self.active_classes = classes
 
     @assert_not_empty
-    def id_list(self) -> tuple[str, ...]:
+    def id_list(self) -> set[str]:
         ret = set()
         for node in self.nodes:
             ret.add(get_id(node))
-        return tuple(ret)
+        return ret
 
     @assert_not_empty
     def store_as(self, key: str) -> "Selection":
@@ -152,11 +152,9 @@ class Selection:
     @inkscape_lock
     def _update(self) -> None:
         ids = self.id_list()
-        root = self.card.doc.documentElement
-        assert isinstance(root, Element)
-        assert root is not None
-        self.nodes = (root,)
-        if len(ids) == 1 and ids[0] == get_id(root):
+        root = self.card.root_element
+        self.nodes = {root}
+        if len(ids) == 1 and next(iter(self.nodes)) == get_id(root):
             return
         self.nodes = self.find_ids(ids).nodes
 
@@ -181,12 +179,12 @@ class Selection:
 
     @assert_not_empty
     def find_class(self, *class_tag: str) -> "Selection":
-        new_set = []
+        new_set = set()
         for node in self.nodes:
             for sn in node.getElementsByTagName("*"):
                 for snclass in sn.getAttribute("class").split():
                     if snclass in class_tag:
-                        new_set.append(sn)
+                        new_set.add(sn)
                         break
         return type(self)(new_set, self.active_classes | set(class_tag))
 
@@ -194,26 +192,26 @@ class Selection:
 
     @assert_not_empty
     def filter_class(self, class_tag: str) -> "Selection":
-        new_set = []
+        new_set = set()
         for node in self.nodes:
             if class_tag in node.getAttribute("class").split():
-                new_set.append(node)
+                new_set.add(node)
         return type(self)(new_set, self.active_classes | {class_tag})
 
     @assert_not_empty
     def find_elements(self, element_tag: str) -> "Selection":
-        new_set = []
+        new_set = set()
         for node in self.nodes:
             for sn in node.getElementsByTagName(element_tag):
-                new_set.append(sn)
+                new_set.add(sn)
         return type(self)(new_set, self.active_classes)
 
     @assert_not_empty
     def filter_element(self, element_tag: str) -> "Selection":
-        new_set = []
+        new_set = set()
         for node in self.nodes:
             if node.tagName == element_tag:
-                new_set.append(node)
+                new_set.add(node)
         return type(self)(new_set, self.active_classes)
 
     @inkscape_lock
@@ -225,7 +223,7 @@ class Selection:
         # Parse text for light markup
         spans: list[tuple[Style, str]] = parse_markup(text)
 
-        new_set = []
+        new_set: set[Element] = set()
         text_box_alignments = []
         for node in self.nodes:
             if node.tagName != "text":
@@ -302,8 +300,8 @@ class Selection:
                 text_icons_args[k] = (v, size)
 
             # Return node because we did stuff to it
-            new_set.append(node)
-        self.nodes = tuple(new_set)
+            new_set.add(node)
+        self.nodes = set(new_set)
         with self.card.inkscape() as ink:
             for text_id, box_id in text_box_alignments:
                 ink.align(
@@ -317,8 +315,8 @@ class Selection:
 
     @inkscape_lock
     def remove(self) -> "Selection":
-        self.card.tb_removed.update(set(self.id_list()))
-        self.nodes = tuple()
+        self.card.tb_removed.update(self.id_list())
+        self.nodes = set()
         return self
 
     def _remove(self) -> None:
@@ -376,13 +374,10 @@ class Selection:
     @inkscape_lock
     @assert_not_empty
     def add_icons_ink(self, icon_id: str) -> "Selection":
-        icon = self.card.root_selection.find_ids(icon_id)
-        if len(icon.nodes) < 1:
-            raise Exception(f"Could not find icon '{icon_id}'")
-        icon_el = icon.nodes[0]
+        icon_el = self.card.doc.getElementById(icon_id)
+        assert icon_el is not None
         icon_id = get_id(icon_el)
 
-        # anchor_pairs: list[tuple[str, str, float]] = []
         rotations: dict[str, tuple[float, set[str]]] = {}
         for node in self.nodes:
             dest_id = get_id(node)
