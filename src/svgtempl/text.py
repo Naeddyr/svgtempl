@@ -49,6 +49,8 @@ def parse_markup(
                 else:
                     ret.append((state, "".join(current)))
                     current.clear()
+            elif s == "\\-":
+                current.append("\u00ad")
             else:
                 current.append(s[1:])
         elif s == "*":
