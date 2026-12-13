@@ -5,10 +5,17 @@ from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.svg import get_defs, get_layer, extract_element
-from svgtempl.text import is_combining, Style
+from svgtempl.text import SOFT_HYPHEN, is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
-from svgtempl.xml import get_css, remove_child_nodes, set_css, set_id
+from svgtempl.xml import (
+    get_css,
+    get_last_text_node,
+    get_text,
+    remove_child_nodes,
+    set_css,
+    set_id,
+)
 from xml.dom.minidom import (
     Comment,
     Document,
@@ -148,6 +155,10 @@ class Card:
 
         # Check if any tspans are not visible anymore.
         self.root.find_elements("tspan").check_if_queryable()
+
+        # This "breaks" tspans into Inkscape "row"-tspans!
+        self.add_hard_hyphens()
+
         return self.doc
 
     @property
@@ -221,7 +232,9 @@ class Card:
 
     @contextmanager
     def inkscape(
-        self, read_only=False
+        self,
+        read_only=False,
+        keep_tspans=True,
     ) -> Generator[InkscapeProcess, None, None]:
         # Because we don't want there to be two "document trees" that are
         # modified at the same time, a contextmanager and `with` blocks
@@ -249,7 +262,7 @@ class Card:
         # Stuff that should happen when contextmanager releases the yield
         # by `yielding` again... at least I think that's how it works.
 
-        if read_only is not True:
+        if read_only is False:
             self._proc.export_page(self._comm_file.name)
             old_doc = self.doc
             self.parse_comm_file()
@@ -258,11 +271,12 @@ class Card:
             # we just replace the tspans with old ones, because with SVG2
             # `shape-inside` word wrap, tspans don't get transformations
             # anymore.
-            text_ids: list[str] = []
-            for text_el in self.doc.getElementsByTagName("text"):
-                text_ids.append(text_el.getAttribute("id"))
-            for text_id in text_ids:
-                self.replace_broken_tspans_with_old(old_doc, text_id)
+            if keep_tspans is True:
+                text_ids: list[str] = []
+                for text_el in self.doc.getElementsByTagName("text"):
+                    text_ids.append(text_el.getAttribute("id"))
+                for text_id in text_ids:
+                    self.replace_broken_tspans_with_old(old_doc, text_id)
 
             self._lock = False
             self.selection_type._update_instances()
@@ -619,3 +633,33 @@ class Card:
         wl.appendChild(cursor)
 
         return cursor_id
+
+    def add_hard_hyphens(self) -> None:
+        if not any(SOFT_HYPHEN in s for s in get_text(self.doc)):
+            return
+
+        # Make an inkscape context just to "break" tspans into old-style rows
+        with self.inkscape(keep_tspans=False):
+            pass
+
+        for element in self.doc.getElementsByTagName("text"):
+            # remove bounding box; the tspans have been cut down to size by
+            # inkscape, and do not technically need `shape-inside`; this is
+            # the pre-SVG2 behavior. HOWEVER, the added hyphens we will insert
+            # WILL sometimes go outside these old boundaries, so beware.
+            css = get_css(element)
+            if "shape-inside" in css:
+                del css["shape-inside"]
+                set_css(element, css)
+            for tspan in element.childNodes:
+                if not isinstance(tspan, Element):
+                    continue
+                if not tspan.tagName == "tspan":
+                    continue
+                textnode = get_last_text_node(tspan)
+                if textnode is None:
+                    continue
+                if textnode.data.endswith(SOFT_HYPHEN):
+                    textnode.data = (
+                        textnode.data.removesuffix(SOFT_HYPHEN) + "-"
+                    )

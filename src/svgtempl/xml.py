@@ -1,4 +1,5 @@
-from xml.dom.minidom import Document, DocumentFragment, Element
+from typing import Generator
+from xml.dom.minidom import Document, DocumentFragment, Element, Text
 
 from svgtempl.units import CONVERSIONS, Unit
 
@@ -125,3 +126,32 @@ def remove_child_nodes(node: Element) -> None:
     # This has bit me in the butt too much now...
     for child in list(node.childNodes):
         node.removeChild(child)
+
+
+def get_text(
+    node: Element | Document | Text,
+) -> Generator[str, None, None]:
+    if isinstance(node, (Element, Document)):
+        for child in node.childNodes:
+            if not isinstance(child, (Element, Text)):
+                continue
+            yield from get_text(child)
+    elif isinstance(node, Text):
+        yield node.data
+    else:
+        return
+
+
+def get_last_text_node(node: Element | Text) -> Text | None:
+    if isinstance(node, Text):
+        return node
+    if not isinstance(node, Element):
+        return None
+
+    for child in reversed(node.childNodes):
+        if not isinstance(child, (Element, Text)):
+            continue
+        if (ret := get_last_text_node(child)) is not None:
+            return ret
+
+    return None

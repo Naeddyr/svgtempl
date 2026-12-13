@@ -14,6 +14,9 @@ class Style(Flag):
     EMPTY = auto()  # Empty whitespace line
 
 
+SOFT_HYPHEN = "\u00ad"
+
+
 def parse_markup(
     text: str,
 ) -> list[tuple[Style, str]]:
