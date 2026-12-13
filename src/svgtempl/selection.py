@@ -432,20 +432,23 @@ class Selection:
         return self
 
     @inkscape_lock
-    def add_class(self, cls: str) -> "Selection":
+    def add_class(self, clss: str) -> "Selection":
         for node in self.nodes:
             classes = set((node.getAttribute("class") or "").split())
-            classes.add(cls)
+            classes.add(clss)
             node.setAttribute("class", " ".join(sorted(classes)))
+        self.active_classes.add(clss)
         return self
 
     @inkscape_lock
     def remove_class(self, clss: str) -> "Selection":
         for node in self.nodes:
             classes = set((node.getAttribute("class") or "").split())
-            classes.remove(clss)
+            if clss in classes:
+                classes.remove(clss)
             node.setAttribute("class", " ".join(sorted(classes)))
-        self.active_classes - {clss}
+        if clss in self.active_classes:
+            self.active_classes.remove(clss)
         return self
 
     @inkscape_lock
