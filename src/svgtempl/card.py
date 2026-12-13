@@ -137,12 +137,6 @@ class Card:
 
         self.prepare_template()
 
-    @property
-    def root_element(self) -> Element:
-        root = self.doc.documentElement
-        assert root is not None
-        return root
-
     def prepare_template(self) -> None:
         # Add an empty g-element layer in the svg root element that can
         # be used to house different placeholder objects, like cursors.
@@ -161,7 +155,7 @@ class Card:
         self.tb_removed.add(WORKING_LAYER_ID)
 
     def get_working_layer(self) -> Element:
-        wl = self.root.find_ids(WORKING_LAYER_ID)
+        wl = self.root_selection.find_ids(WORKING_LAYER_ID)
         return wl.nodes[0]
 
     def finalize(self) -> Document:
@@ -169,10 +163,10 @@ class Card:
         # It's less likely that something goes wrong when you have stuff
         # that is marked for deletion, compared with deleting it when
         # all sorts of things are flying around. Maybe...
-        self.root.find_ids(self.tb_removed)._remove()
+        self.root_selection.find_ids(self.tb_removed)._remove()
 
         # Check if any tspans are not rendered.
-        self.root.find_elements("tspan").check_if_queryable()
+        self.root_selection.find_elements("tspan").check_if_queryable()
 
         # This "breaks" tspans into Inkscape "row"-tspans!
         self.add_hard_hyphens()
@@ -180,10 +174,17 @@ class Card:
         return self.doc
 
     @property
-    def root(self) -> Selection:
+    def root_selection(self) -> Selection:
         root = self.doc.documentElement
         assert root is not None
         return self.selection_type(root)
+
+    @property
+    def root_element(self) -> Element:
+        root = self.doc.documentElement
+        assert root is not None
+        return root
+
 
     def new_id(self, orig: str | None = None) -> str:
         if orig is None:

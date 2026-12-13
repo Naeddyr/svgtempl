@@ -84,33 +84,16 @@ def deltatransform_point(m: Matrix, p: Point) -> Point:
 
 
 def decompose_matrix(m: Matrix) -> Transform:
-    #     // calculate delta transform point
-    #     var px = deltaTransformPoint(matrix, { x: 0, y: 1 });
-    #     var py = deltaTransformPoint(matrix, { x: 1, y: 0 });
     px = deltatransform_point(m, Point(0, 1))
     py = deltatransform_point(m, Point(1, 0))
 
     skewx = (180 / math.pi) * math.atan2(px.y, px.x) - 90
     skewy = (180 / math.pi) * math.atan2(py.y, py.x)
-    #     // calculate skew
-    #     var skewX = ((180 / Math.PI) * Math.atan2(px.y, px.x) - 90);
-    #     var skewY = ((180 / Math.PI) * Math.atan2(py.y, py.x));
 
     scalex = math.sqrt(m.a * m.a + m.b * m.b)
     scaley = math.sqrt(m.c * m.c + m.d * m.d)
 
     return Transform(m.e, m.f, scalex, scaley, skewx, skewy, skewx)
-    #     return {
-
-    #         translateX: matrix.e,
-    #         translateY: matrix.f,
-    #         scaleX: Math.sqrt(matrix.a * matrix.a + matrix.b * matrix.b),
-    #         scaleY: Math.sqrt(matrix.c * matrix.c + matrix.d * matrix.d),
-    #         skewX: skewX,
-    #         skewY: skewY,
-    #         rotation: skewX // rotation is the same as skew x
-    #     };
-    # }
 
 
 def extract_element(doc: Document, elid: str | None = None) -> Element:

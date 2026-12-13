@@ -142,7 +142,7 @@ class Selection:
 
     @assert_not_empty
     def retrieve(self, key: str) -> "Selection":
-        return self.card.root.find_ids(self.store[key])
+        return self.card.root_selection.find_ids(self.store[key])
 
     @classmethod
     def _update_instances(cls) -> None:
@@ -361,13 +361,13 @@ class Selection:
                     assert len(args) == 2
                     inkscape.action(action, str(args[0]), str(args[1]))
 
-        self.nodes = self.card.root.find_ids(ids).nodes
+        self.nodes = self.card.root_selection.find_ids(ids).nodes
         return self
 
     @inkscape_lock
     @assert_not_empty
     def add_icons_ink(self, icon_id: str) -> "Selection":
-        icon = self.card.root.find_ids(icon_id)
+        icon = self.card.root_selection.find_ids(icon_id)
         if len(icon.nodes) < 1:
             raise Exception(f"Could not find icon '{icon_id}'")
         icon_el = icon.nodes[0]
@@ -483,7 +483,7 @@ class Selection:
             icon_to_dest[v].append(cursor_id)
 
         for icon_id, dv in icon_to_dest.items():
-            dests = self.card.root.find_ids(dv, self.active_classes)
+            dests = self.card.root_selection.find_ids(dv, self.active_classes)
 
             dests.add_icons_ink(icon_id)
 
