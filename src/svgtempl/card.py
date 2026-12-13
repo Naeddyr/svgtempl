@@ -517,7 +517,9 @@ class Card:
 
         return clone
 
-    def copy_into_layer(self, node: Element | None, layerid: str) -> Element:
+    def copy_import_into_layer(
+        self, node: Element | None, layerid: str
+    ) -> Element:
         assert node is not None
         layer = self.doc.getElementById(layerid)
         assert layer is not None
@@ -555,6 +557,7 @@ class Card:
         imported_node.setAttribute("data-already-imported", "true")
         layer.appendChild(imported_node)
 
+        # Handle href and url(#id)...
         for child in imported_node.getElementsByTagName("*"):
             for k, v in child.attributes.items():
                 refs = []
@@ -654,6 +657,7 @@ class Card:
             .strip()
             .removeprefix("url(#")
             .removesuffix(")")
+            .strip()
         )
 
         text_transform = node.getAttribute("transform") or ""
