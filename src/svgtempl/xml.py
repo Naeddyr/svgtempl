@@ -130,14 +130,14 @@ def remove_child_nodes(node: Element) -> None:
 
 def get_text(
     node: Element | Document | Text,
-) -> Generator[str, None, None]:
+) -> Generator[Text, None, None]:
     if isinstance(node, (Element, Document)):
         for child in node.childNodes:
             if not isinstance(child, (Element, Text)):
                 continue
             yield from get_text(child)
     elif isinstance(node, Text):
-        yield node.data
+        yield node
     else:
         return
 

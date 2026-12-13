@@ -1,6 +1,7 @@
 import re
 
 from argparse import Namespace
+from collections import deque
 from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
@@ -635,14 +636,67 @@ class Card:
         return cursor_id
 
     def add_hard_hyphens(self) -> None:
-        if not any(SOFT_HYPHEN in s for s in get_text(self.doc)):
+        if not any(SOFT_HYPHEN in s.data for s in get_text(self.doc)):
             return
+
+        old_doc = self.doc
 
         # Make an inkscape context just to "break" tspans into old-style rows
         with self.inkscape(keep_tspans=False):
             pass
 
+        countdowns: deque[int] = deque()
+        current_count = 0
+
         for element in self.doc.getElementsByTagName("text"):
+            for tspan in element.childNodes:
+                # Direct child elements of `text` will now be, after
+                # Inkscape has modified them, "rows", lines in the text;
+                # this seems to hold true for single-line text els too.
+                if not isinstance(tspan, Element):
+                    continue
+                if not tspan.tagName == "tspan":
+                    continue
+
+                for tnode in get_text(tspan):
+                    current_count += tnode.data.count(SOFT_HYPHEN)
+
+                textnode = get_last_text_node(tspan)
+                if textnode is None:
+                    continue
+                if textnode.data.endswith(SOFT_HYPHEN):
+                    countdowns.append(current_count)
+                    current_count = 0
+
+        if len(countdowns) == 0 or countdowns[0] == 0:
+            return
+
+        for element in old_doc.getElementsByTagName("text"):
+            for textnode in get_text(element):
+                if SOFT_HYPHEN not in textnode.data:
+                    continue
+                parts: list[str] = []
+                for s in textnode.data.split(SOFT_HYPHEN):
+                    parts.append(s)
+                    if len(countdowns) == 0:
+                        continue
+                    countdowns[0] += -1
+                    if countdowns[0] == 0:
+                        parts.append(SOFT_HYPHEN)
+                        countdowns.popleft()
+                textnode.data = "".join(parts)
+
+        self.doc = old_doc
+
+        with self.inkscape(keep_tspans=False):
+            pass
+
+        for element in self.doc.getElementsByTagName("text"):
+            for textnode in get_text(element):
+                if SOFT_HYPHEN not in textnode.data:
+                    continue
+                textnode.data = textnode.data.replace(SOFT_HYPHEN, "-")
+
             # remove bounding box; the tspans have been cut down to size by
             # inkscape, and do not technically need `shape-inside`; this is
             # the pre-SVG2 behavior. HOWEVER, the added hyphens we will insert
@@ -651,15 +705,3 @@ class Card:
             if "shape-inside" in css:
                 del css["shape-inside"]
                 set_css(element, css)
-            for tspan in element.childNodes:
-                if not isinstance(tspan, Element):
-                    continue
-                if not tspan.tagName == "tspan":
-                    continue
-                textnode = get_last_text_node(tspan)
-                if textnode is None:
-                    continue
-                if textnode.data.endswith(SOFT_HYPHEN):
-                    textnode.data = (
-                        textnode.data.removesuffix(SOFT_HYPHEN) + "-"
-                    )
