@@ -249,6 +249,10 @@ class Selection:
 
             text_id = get_id(node)
 
+            if "vcenter" in (node.getAttribute("class") or "").split():
+                text_box_id = self.card.make_cursor_box(node)
+                text_box_alignments.append((text_id, text_box_id))
+
             # CHECKING FOR CUTOFF TEXT
             # The clone has all tspans broken up into characters
             # (glyphs + combining chars), then we just check if `query-all`
@@ -270,14 +274,6 @@ class Selection:
                     id_char_map[tspanid] = cur
                     check_ids.append(tspanid)
 
-            if "vcenter" in (node.getAttribute("class") or "").split():
-                text_box_id = self.card.make_cursor_box(node)
-                text_box_alignments.append((text_id, text_box_id))
-
-            if (
-                self.card.args.ignore_missing_text is False
-                and clone is not None
-            ):
                 cutoffs = []
                 with self.card.inkscape(read_only=True) as ink:
                     q = ink.query()
@@ -285,6 +281,10 @@ class Selection:
                     for id in check_ids:
                         if id not in q:
                             cutoffs.append(id_char_map[id])
+                            continue
+                        if self.card.out_of_bounds(q[id]):
+                            cutoffs.append(id_char_map[id])
+
                     if len(cutoffs) > 0:
                         print(
                             f"Text is cut off! {text_id=} {text=} "

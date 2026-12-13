@@ -4,10 +4,10 @@ from argparse import Namespace
 from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
-from svgtempl.svg import get_defs, get_layer, extract_element
+from svgtempl.svg import center_point, get_defs, get_layer, extract_element
 from svgtempl.text import SOFT_HYPHEN, is_combining, Style
 from svgtempl.types import Dimensions
-from svgtempl.units import CONVERSIONS, Unit
+from svgtempl.units import get_length, CONVERSIONS, Unit
 from svgtempl.xml import (
     get_css,
     get_id,
@@ -65,6 +65,9 @@ class Card:
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
         self.doc: Document = self.parse(card_template)
+
+        root = self.doc.documentElement
+        assert root is not None
 
         self._proc = inkproc
         self._proc.card = self
@@ -125,6 +128,13 @@ class Card:
         self.conv = CONVERSIONS[self.units]
         self._proc.units = self.units
         self._proc.conv = self.conv
+
+        self.width = get_length(
+            root.getAttribute("width").strip(), doc_unit=self.units
+        )
+        self.height = get_length(
+            root.getAttribute("height").strip(), doc_unit=self.units
+        )
 
         # the lock used to break certain Selection methods from running when
         # inside an Inkscape context
@@ -726,3 +736,12 @@ class Card:
             if "shape-inside" in css:
                 del css["shape-inside"]
                 set_css(element, css)
+
+    def out_of_bounds(self, dims: Dimensions) -> bool:
+        # Something is out of bounds if its center point is out of bounds
+        c = center_point(dims)
+        # print(f"{dims=}, {c=}, {self.width=}, {self.height=}")
+        if c.x < 0 or c.x > self.width or c.y < 0 or c.y > self.height:
+            return True
+
+        return False

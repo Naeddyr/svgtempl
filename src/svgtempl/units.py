@@ -30,3 +30,24 @@ CONVERSIONS = {
     Unit.FT: 1152.0,
     Unit.PX: 1.0,  # Default px
 }
+
+
+def get_length(length: str, doc_unit: Unit = Unit.PX) -> float:
+    unit = Unit.PX
+    suffix = length.strip("0123456789.")
+    # Python 3.10 hack to check if a value is found in an enum
+    # Python 3.12 has this as just `s in Unit`.
+    if suffix in Unit._value2member_map_ or suffix == "":
+        unit = Unit(suffix)
+    else:
+        raise Exception(
+            f"Weird `font-size` attribute has strange suffix:" f" {length=}"
+        )
+
+    if unit == doc_unit:
+        conv = 1.0
+    else:
+        conv = CONVERSIONS[unit]  # Convert non-PX into PX (or PX to PX...)
+        # PX IS!!! DOCUMENT UNIT!! PX = MM!!
+    ret = float(length.removesuffix(suffix)) * conv
+    return ret

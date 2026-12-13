@@ -3,7 +3,7 @@ from typing import Generator, NamedTuple
 from xml.dom.minidom import Document, DocumentFragment, Element, Text
 
 from svgtempl.text import SOFT_HYPHEN
-from svgtempl.units import CONVERSIONS, Unit
+from svgtempl.units import get_length
 
 
 CSSDict = dict[str, str]
@@ -24,22 +24,7 @@ def get_styles(node: Element, card_conv: float) -> FontStyle:
     main_style = get_css(node)
 
     if size_str := main_style.get("font-size", None):
-        unit = Unit.PX
-        suffix = size_str.strip("0123456789.")
-        # Python 3.10 hack to check if a value is found in an enum
-        # Python 3.12 has this as just `s in Unit`.
-        if suffix in Unit._value2member_map_ or suffix == "":
-            unit = Unit(suffix)
-        else:
-            raise Exception(
-                f"Weird `font-size` attribute has strange suffix:"
-                f" {size_str=}"
-            )
-        font_px_size = (
-            float(size_str.removesuffix(suffix))
-            * CONVERSIONS[unit]  # Convert non-PX into PX (or PX to PX...)
-            # PX IS!!! DOCUMENT UNIT!! PX = MM!!
-        )
+        font_px_size = get_length(size_str)
     else:
         font_px_size = None
 

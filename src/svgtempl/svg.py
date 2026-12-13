@@ -2,7 +2,7 @@ import math
 import re
 
 from itertools import chain
-from svgtempl.types import Point, Matrix, Transform
+from svgtempl.types import Point, Dimensions, Matrix, Transform
 from svgtempl.xml import get_id, direct_ancestors
 from xml.dom.minidom import Document, Element
 
@@ -151,3 +151,10 @@ def get_defs(doc: Document) -> str:
     root.appendChild(defs)
 
     return defs_id
+
+
+def center_point(dim: Dimensions) -> Point:
+    cx = dim.x + dim.width / 2
+    cy = dim.y + dim.height / 2
+
+    return Point(cx, cy)
