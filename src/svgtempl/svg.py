@@ -130,7 +130,7 @@ def get_layer(doc: Document, layerid: str) -> Element:
     root = doc.documentElement
     assert root is not None
     if layer := doc.getElementById(layerid):
-        assert layer.tagName == "g"
+        assert layer.tagName == "g" or layer.tagName == "defs"
         assert layer.parentNode == root
         return layer
 
@@ -140,11 +140,30 @@ def get_layer(doc: Document, layerid: str) -> Element:
             continue
         if not node.tagName == "g":
             continue
-        if (
-            node.getAttribute("inkscape:label").strip()
-            == layerid.strip()
-        ):
+        if node.getAttribute("inkscape:label").strip() == layerid.strip():
             return node
 
     assert ret is not None
     return ret
+
+
+def get_defs(doc: Document) -> str:
+    root = doc.documentElement
+    assert root is not None
+
+    for node in root.childNodes:
+        if not isinstance(node, Element):
+            continue
+        if not node.tagName == "defs":
+            continue
+        return node.getAttribute("id")
+
+    defs_id = "defs1"
+
+    defs = doc.createElement("defs")
+    defs.setAttribute("id", defs_id)
+    defs.setIdAttribute("id")
+
+    root.appendChild(defs)
+
+    return defs_id

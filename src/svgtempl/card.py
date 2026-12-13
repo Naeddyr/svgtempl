@@ -4,7 +4,7 @@ from argparse import Namespace
 from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
-from svgtempl.svg import get_layer, extract_element
+from svgtempl.svg import get_defs, get_layer, extract_element
 from svgtempl.text import is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
@@ -25,6 +25,8 @@ TemplateFunction = Callable[..., "Selection"]
 ID_RE = re.compile(r"(.*svgtempl_)\d+")
 
 WORKING_LAYER_ID = "working_layer"
+
+URL_FUNC_RE = re.compile(r"\burl\(([^)]+)\)")
 
 
 def default_bracket_handler(m: re.Match) -> str:
@@ -496,9 +498,39 @@ class Card:
 
         layer = get_layer(self.doc, layerid)
         imported_node = self.doc.importNode(el, deep=True)
+        assert isinstance(imported_node, Element)
         imported_node.setIdAttribute("id")
         imported_node.setAttribute("data-already-imported", "true")
         layer.appendChild(imported_node)
+
+        for child in imported_node.getElementsByTagName("*"):
+            for k, v in child.attributes.items():
+                refs = []
+
+                if k == "href":
+                    found = [v]
+                else:
+                    found = URL_FUNC_RE.findall(v)
+
+                for ref in found:
+                    ref = ref.strip()
+                    if ref.startswith("data:"):
+                        continue
+                    if not ref.startswith("#"):
+                        raise Exception(
+                            f"""Trying to import something from a real
+                        file url {ref=}; please don't do that, it's
+                        difficult to program correctly.""".replace(
+                                "\n", " "
+                            ).replace("  ", " ")
+                        )
+                    refs.append(ref.removeprefix("#"))
+
+                if len(refs) > 0:
+                    defs_id = get_defs(self.doc)
+                    for ref in refs:
+                        self.import_from_doc(import_doc, ref, defs_id)
+
         return imported_node
 
     def replace_element(self, import_doc: Document, elid: str) -> Element:
