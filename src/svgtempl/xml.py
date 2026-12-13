@@ -6,21 +6,6 @@ from svgtempl.text import SOFT_HYPHEN
 from svgtempl.units import CONVERSIONS, Unit
 
 
-def nearest_classed(node: Element, target_class: str) -> Element | None:
-    # Get nearest element with class x above this node in the document
-    # (xml closest)
-    cur: Element | None = None
-    root = node.ownerDocument
-    if root is None:
-        return None
-    for n in root.getElementsByTagName("*"):
-        if target_class in n.getAttribute("class").split():
-            cur = n
-        if n == node:
-            break
-    return cur
-
-
 CSSDict = dict[str, str]
 
 
@@ -123,13 +108,11 @@ def update_css(node: Element, css_update: dict[str, str]) -> None:
     set_css(node, css)
 
 
-def direct_ancestors(node: Element) -> list[Element]:
-    ret = []
+def direct_ancestors(node: Element) -> Generator[Element, None, None]:
     n: Element | Document | DocumentFragment | None = node
     assert n is not None
     while isinstance((n := n.parentNode), Element):
-        ret.append(n)
-    return ret
+        yield n
 
 
 def set_id(node: Element, id: str) -> None:

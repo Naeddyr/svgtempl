@@ -1,6 +1,7 @@
 import math
 import re
 
+from itertools import chain
 from svgtempl.types import Point, Matrix, Transform
 from svgtempl.xml import get_id, direct_ancestors
 from xml.dom.minidom import Document, Element
@@ -62,7 +63,7 @@ def get_transforms(node: Element) -> tuple[Transform, ...]:
 def get_rotation(node: Element) -> float:
     sum = 0.0
     # Each layer of rotation adds up.
-    for n in [node] + direct_ancestors(node):
+    for n in chain([node], direct_ancestors(node)):
         for tr in get_transforms(n):
             sum += tr.rot
     return sum
@@ -71,7 +72,7 @@ def get_rotation(node: Element) -> float:
 def get_scale_y(node: Element) -> float:
     prod = 1.0
     # Each layer of rotation adds up.
-    for n in [node] + direct_ancestors(node):
+    for n in chain([node], direct_ancestors(node)):
         for tr in get_transforms(n):
             prod *= tr.scaley
     return prod
