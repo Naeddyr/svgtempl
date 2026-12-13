@@ -1,6 +1,8 @@
+from collections import deque
 from typing import Generator
 from xml.dom.minidom import Document, DocumentFragment, Element, Text
 
+from svgtempl.text import SOFT_HYPHEN
 from svgtempl.units import CONVERSIONS, Unit
 
 
@@ -155,3 +157,49 @@ def get_last_text_node(node: Element | Text) -> Text | None:
             return ret
 
     return None
+
+
+def step_count_soft_hyphens_that_linebreak(doc: Document) -> deque[int]:
+    countdowns: deque[int] = deque()
+    current_count = 0
+
+    for element in doc.getElementsByTagName("text"):
+        for tspan in element.childNodes:
+            # Direct child elements of `text` will now be, after
+            # Inkscape has modified them, "rows", lines in the text;
+            # this seems to hold true for single-line text els too.
+            if not isinstance(tspan, Element):
+                continue
+            if not tspan.tagName == "tspan":
+                continue
+
+            for tnode in get_text(tspan):
+                current_count += tnode.data.count(SOFT_HYPHEN)
+
+            textnode = get_last_text_node(tspan)
+            if textnode is None:
+                continue
+            if textnode.data.endswith(SOFT_HYPHEN):
+                countdowns.append(current_count)
+                current_count = 0
+    return countdowns
+
+
+def remove_soft_hyphens_except_at_linebreak(
+    doc: Document, countdowns: deque[int]
+) -> Document:
+    for element in doc.getElementsByTagName("text"):
+        for textnode in get_text(element):
+            if SOFT_HYPHEN not in textnode.data:
+                continue
+            parts: list[str] = []
+            for s in textnode.data.split(SOFT_HYPHEN):
+                parts.append(s)
+                if len(countdowns) == 0:
+                    continue
+                countdowns[0] += -1
+                if countdowns[0] == 0:
+                    parts.append(SOFT_HYPHEN)
+                    countdowns.popleft()
+            textnode.data = "".join(parts)
+    return doc

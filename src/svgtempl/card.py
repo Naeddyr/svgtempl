@@ -1,7 +1,6 @@
 import re
 
 from argparse import Namespace
-from collections import deque
 from contextlib import contextmanager
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
@@ -11,11 +10,12 @@ from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
 from svgtempl.xml import (
     get_css,
-    get_last_text_node,
     get_text,
     remove_child_nodes,
+    remove_soft_hyphens_except_at_linebreak,
     set_css,
     set_id,
+    step_count_soft_hyphens_that_linebreak,
 )
 from xml.dom.minidom import (
     Comment,
@@ -235,7 +235,7 @@ class Card:
     def inkscape(
         self,
         read_only=False,
-        keep_tspans=True,
+        protect_tspans=True,
     ) -> Generator[InkscapeProcess, None, None]:
         # Because we don't want there to be two "document trees" that are
         # modified at the same time, a contextmanager and `with` blocks
@@ -272,7 +272,7 @@ class Card:
             # we just replace the tspans with old ones, because with SVG2
             # `shape-inside` word wrap, tspans don't get transformations
             # anymore.
-            if keep_tspans is True:
+            if protect_tspans is True:
                 text_ids: list[str] = []
                 for text_el in self.doc.getElementsByTagName("text"):
                     text_ids.append(text_el.getAttribute("id"))
@@ -642,53 +642,32 @@ class Card:
         old_doc = self.doc
 
         # Make an inkscape context just to "break" tspans into old-style rows
-        with self.inkscape(keep_tspans=False):
+        with self.inkscape(protect_tspans=False):
             pass
 
-        countdowns: deque[int] = deque()
-        current_count = 0
-
-        for element in self.doc.getElementsByTagName("text"):
-            for tspan in element.childNodes:
-                # Direct child elements of `text` will now be, after
-                # Inkscape has modified them, "rows", lines in the text;
-                # this seems to hold true for single-line text els too.
-                if not isinstance(tspan, Element):
-                    continue
-                if not tspan.tagName == "tspan":
-                    continue
-
-                for tnode in get_text(tspan):
-                    current_count += tnode.data.count(SOFT_HYPHEN)
-
-                textnode = get_last_text_node(tspan)
-                if textnode is None:
-                    continue
-                if textnode.data.endswith(SOFT_HYPHEN):
-                    countdowns.append(current_count)
-                    current_count = 0
+        # Find where soft hyphens matter after Inkscape refactored tspans
+        countdowns = step_count_soft_hyphens_that_linebreak(self.doc)
 
         if len(countdowns) == 0 or countdowns[0] == 0:
             return
 
-        for element in old_doc.getElementsByTagName("text"):
-            for textnode in get_text(element):
-                if SOFT_HYPHEN not in textnode.data:
-                    continue
-                parts: list[str] = []
-                for s in textnode.data.split(SOFT_HYPHEN):
-                    parts.append(s)
-                    if len(countdowns) == 0:
-                        continue
-                    countdowns[0] += -1
-                    if countdowns[0] == 0:
-                        parts.append(SOFT_HYPHEN)
-                        countdowns.popleft()
-                textnode.data = "".join(parts)
+        # Remove soft-hyphens in the old SVG doc, except where they break lines
+        old_doc = remove_soft_hyphens_except_at_linebreak(old_doc, countdowns)
 
         self.doc = old_doc
 
-        with self.inkscape(keep_tspans=False):
+        # Let Inkscape refactor the tspans from the modified old source;
+        # we only have left soft hyphens at the end of rows, so their `dx`
+        # nonsense doesn't matter.
+        # INKSCAPE WILL INSERT UNHANDLEABLE DATA FOR `dx` or CSS char width
+        # stuff when soft hyphens are present; if "shape-inside" is removed,
+        # these WILL MESS UP THE TEXT by having GAPS where the soft-hyphens are
+        # or HAVE been (because it's in `dx`). Actually handling this is too
+        # difficult, and so we do these two passes instead of just one; the
+        # first pass above collects data about where linebreaks will happen,
+        # and then we do this second pass so that soft hyphens inside text,
+        # where they should be zero-width, don't get `dx`-widened.
+        with self.inkscape(protect_tspans=False):
             pass
 
         for element in self.doc.getElementsByTagName("text"):
