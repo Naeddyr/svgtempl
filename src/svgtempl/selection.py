@@ -191,7 +191,7 @@ class Selection:
     find_classes = find_class
 
     @assert_not_empty
-    def filter_class(self, class_tag: str) -> "Selection":
+    def keep_class(self, class_tag: str) -> "Selection":
         new_set = set()
         for node in self.nodes:
             if class_tag in node.getAttribute("class").split():
@@ -207,7 +207,7 @@ class Selection:
         return type(self)(new_set, self.active_classes)
 
     @assert_not_empty
-    def filter_element(self, element_tag: str) -> "Selection":
+    def keep_element_tag(self, element_tag: str) -> "Selection":
         new_set = set()
         for node in self.nodes:
             if node.tagName == element_tag:
