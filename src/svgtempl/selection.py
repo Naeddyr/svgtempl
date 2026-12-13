@@ -130,7 +130,7 @@ class Selection:
     def id_list(self) -> tuple[str, ...]:
         ret = set()
         for node in self.nodes:
-            ret.add(node.getAttribute("id"))
+            ret.add(get_id(node))
         return tuple(ret)
 
     @assert_not_empty
@@ -156,7 +156,7 @@ class Selection:
         assert isinstance(root, Element)
         assert root is not None
         self.nodes = (root,)
-        if len(ids) == 1 and ids[0] == root.getAttribute("id"):
+        if len(ids) == 1 and ids[0] == get_id(root):
             return
         self.nodes = self.find_ids(ids).nodes
 
@@ -254,11 +254,11 @@ class Selection:
             # (glyphs + combining chars), then we just check if `query-all`
             # returns their id. if not, it's not being rendered -> text cutoff
 
-            text_id = node.getAttribute("id")
+            text_id = get_id(node)
             check_ids = []
             id_char_map = {}
             for tspan in clone.getElementsByTagName("tspan"):
-                tspanid = tspan.getAttribute("id")
+                tspanid = get_id(tspan)
                 cur = ""
                 for txtel in tspan.childNodes:
                     assert isinstance(txtel, Text)
@@ -492,10 +492,9 @@ class Selection:
         with self.card.inkscape() as ink:
             q = ink.query()
             for node in self.nodes:
-                id = node.getAttribute("id")
+                id = get_id(node)
                 if id not in q:
                     text = []
-                    id = node.getAttribute("id")
                     for t in node.childNodes:
                         if not isinstance(t, Text):
                             continue

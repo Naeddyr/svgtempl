@@ -8,6 +8,7 @@ from svgtempl.file_util import get_tempdir
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.printer import print_cards
 from svgtempl.spreadsheet import Spreadsheet
+from svgtempl.xml import get_id
 from inspect import isgeneratorfunction
 from pathlib import Path
 from shutil import which
@@ -134,7 +135,7 @@ def run(args) -> int:
         doc = parseString(xmlstring)
         root = doc.documentElement
         assert root is not None
-        doc_id = root.getAttribute("id")
+        doc_id = get_id(root)
         if doc_id == "svg1":
             root.setAttribute("id", template.name)
 
@@ -289,7 +290,7 @@ def load_template(template: Path) -> str:
     doc = parseString(xmlstring)
     root = doc.documentElement
     assert root is not None
-    doc_id = root.getAttribute("id")
+    doc_id = get_id(root)
     if doc_id == "svg1":
         root.setAttribute("id", template.name)
 

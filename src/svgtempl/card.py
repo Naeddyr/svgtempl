@@ -10,6 +10,7 @@ from svgtempl.types import Dimensions
 from svgtempl.units import CONVERSIONS, Unit
 from svgtempl.xml import (
     get_css,
+    get_id,
     get_text,
     remove_child_nodes,
     remove_soft_hyphens_except_at_linebreak,
@@ -291,7 +292,7 @@ class Card:
             if protect_tspans is True:
                 text_ids: list[str] = []
                 for text_el in self.doc.getElementsByTagName("text"):
-                    text_ids.append(text_el.getAttribute("id"))
+                    text_ids.append(get_id(text_el))
                 for text_id in text_ids:
                     self.replace_broken_tspans_with_old(old_doc, text_id)
 
@@ -474,7 +475,7 @@ class Card:
         assert doc is not None
         clone = original.cloneNode(deep=True)
         assert clone is not None
-        clone_id = clone.getAttribute("id") + "_clone"
+        clone_id = get_id(clone) + "_clone"
         set_id(clone, clone_id)
 
         if is_on_path is True:
@@ -513,7 +514,7 @@ class Card:
         assert node is not None
         layer = self.doc.getElementById(layerid)
         assert layer is not None
-        assert self.doc.getElementById(node.getAttribute("id")) is not None
+        assert self.doc.getElementById(get_id(node)) is not None
         imported_node = self.doc.importNode(node, deep=True)
         layer.appendChild(imported_node)
         return imported_node
@@ -523,7 +524,7 @@ class Card:
     ) -> Element:
         el = extract_element(import_doc, elid)
 
-        old_el = self.doc.getElementById(el.getAttribute("id"))
+        old_el = self.doc.getElementById(get_id(el))
 
         if (
             old_el is not None
@@ -588,7 +589,7 @@ class Card:
 
         imported_node.setIdAttribute("id")
         for el in imported_node.getElementsByTagName("*"):
-            if el.getAttribute("id"):
+            if get_id(el):
                 el.setIdAttribute("id")
 
         return imported_node
@@ -612,7 +613,7 @@ class Card:
             new_container.appendChild(imported_child)
 
         for el in new_container.getElementsByTagName("*"):
-            if el.getAttribute("id"):
+            if get_id(el):
                 el.setIdAttribute("id")
 
     def make_layer(

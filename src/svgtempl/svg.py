@@ -2,7 +2,7 @@ import math
 import re
 
 from svgtempl.types import Point, Matrix, Transform
-from svgtempl.xml import direct_ancestors
+from svgtempl.xml import get_id, direct_ancestors
 from xml.dom.minidom import Document, Element
 
 # matrix(xyz fsdf sdfsdf)
@@ -156,7 +156,7 @@ def get_defs(doc: Document) -> str:
             continue
         if not node.tagName == "defs":
             continue
-        return node.getAttribute("id")
+        return get_id(node)
 
     defs_id = "defs1"
 
