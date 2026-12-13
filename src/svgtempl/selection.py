@@ -218,7 +218,7 @@ class Selection:
 
     @inkscape_lock
     @assert_not_empty
-    def set_text_ink(self, text: str) -> "Selection":
+    def set_text_ink(self, text: str, paragraph_gap_scale=0.2) -> "Selection":
         # get styles
         text_icons_args: dict[str, tuple[str, float]] = {}
 
@@ -233,10 +233,10 @@ class Selection:
 
             node.setAttribute("data-modified-text", "true")
 
-            bold, italic, bold_italic, size = get_styles(node, self.card.conv)
+            font = get_styles(node, self.card.conv)
+            assert font.size is not None
             scale = get_scale_y(node)
-            assert size is not None
-            size = size * scale
+            size = font.size * scale
 
             # Handle {} templates:
             text = TEMPLATE_BRACKETS_RE.sub(self.card.bracket_handler, text)
@@ -245,9 +245,8 @@ class Selection:
             icon_placements, clone = self.card.add_tspans(
                 node,
                 spans,
-                bold,
-                italic,
-                bold_italic,
+                font,
+                paragraph_gap_scale=paragraph_gap_scale,
             )
 
             # CHECKING FOR CUTOFF TEXT

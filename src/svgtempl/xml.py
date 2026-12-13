@@ -1,5 +1,5 @@
 from collections import deque
-from typing import Generator
+from typing import Generator, NamedTuple
 from xml.dom.minidom import Document, DocumentFragment, Element, Text
 
 from svgtempl.text import SOFT_HYPHEN
@@ -21,9 +21,17 @@ def nearest_classed(node: Element, target_class: str) -> Element | None:
     return cur
 
 
-def get_styles(
-    node: Element, card_conv: float
-) -> tuple[str, str, str, float | None]:
+CSSDict = dict[str, str]
+
+
+class FontStyle(NamedTuple):
+    bold: CSSDict
+    italic: CSSDict
+    bold_italic: CSSDict
+    size: float | None
+
+
+def get_styles(node: Element, card_conv: float) -> FontStyle:
     bold = None
     italic = None
     bold_italic = None
@@ -47,7 +55,6 @@ def get_styles(
             * CONVERSIONS[unit]  # Convert non-PX into PX (or PX to PX...)
             # PX IS!!! DOCUMENT UNIT!! PX = MM!!
         )
-
     else:
         font_px_size = None
 
@@ -59,30 +66,36 @@ def get_styles(
             continue
         if tspan.tagName != "tspan":
             continue
-        style = tspan.getAttribute("style")
-        if not bold and "bold" in style and "italic" not in style:
-            bold = style
-            continue
-        if not italic and "italic" in style and "bold" not in style:
-            italic = style
-            continue
-        if not bold_italic and "italic" in style and "bold" in style:
-            bold_italic = style
+        style = get_css(tspan)
+        match (
+            style.get("font-weight", "normal"),
+            style.get("font-style", "normal"),
+        ):
+            case ("bold", "normal") if not bold:
+                bold = style
+            case ("normal", "italic") if not italic:
+                italic = style
+            case ("bold", "italic") if not bold_italic:
+                bold_italic = style
     # defaults
     if not bold:
-        bold = "font-weight:bold;font-style:normal;"
+        bold = {"font-style": "normal", "font-weight": "bold"}
     if not italic:
-        italic = "font-style:italic;font-weight:normal;"
+        italic = {"font-style": "italic", "font-weight": "normal"}
     if not bold_italic:
-        bold_italic = "font-style:italic;font-weight:bold;"
+        bold_italic = {"font-style": "italic", "font-weight": "bold"}
 
-    return bold, italic, bold_italic, font_px_size
+    return FontStyle(bold, italic, bold_italic, font_px_size)
 
 
-def get_css(node: Element) -> dict[str, str]:
+def get_css(node: Element) -> CSSDict:
     css = node.getAttribute("style")
     if not css:
         return {}
+    return css_to_dict(css)
+
+
+def css_to_dict(css: str) -> CSSDict:
     ret = {}
     for pair in css.split(";"):
         k, v = pair.split(":")[0:2]

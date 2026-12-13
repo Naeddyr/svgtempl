@@ -16,6 +16,7 @@ from svgtempl.xml import (
     set_css,
     set_id,
     step_count_soft_hyphens_that_linebreak,
+    FontStyle,
 )
 from xml.dom.minidom import (
     Comment,
@@ -303,9 +304,7 @@ class Card:
         self,
         txtnode: Element,
         spans: list[tuple[Style, str]],
-        bold: str,
-        italic: str,
-        bold_italic: str,
+        font: FontStyle,
         paragraph_gap_scale=0.2,
     ) -> tuple[dict[str, str], Element]:
         # No recursion, all flat tspans
@@ -317,6 +316,7 @@ class Card:
         # Set text element's `line-height` to 0.0 so that we can have tspans
         # with line-heights smaller than the default 1.0
         css = get_css(txtnode)
+
         old_line_height = txtnode.getAttribute("data-old-line-height")
         if old_line_height != "":
             lh = old_line_height
@@ -324,10 +324,14 @@ class Card:
             lh = css.get("line-height", "1.0")
             txtnode.setAttribute("data-old-line-height", lh)
         line_height = float(lh.strip())
+
         line_height_str = f"line-height: {line_height}"
+        line_height_dict = {"line-height": str(line_height)}
         css["line-height"] = "0.0"
         set_css(txtnode, css)
 
+        # Check if there's a textPath child node; that's another layer between
+        # the text element and tspans, so we move into the textPath if so
         if any(
             child.tagName == "textPath"
             for child in txtnode.childNodes
@@ -406,19 +410,26 @@ class Card:
             text_count += len(text.strip())
             styleattr = doc.createAttribute("style")
             tspan.setAttributeNode(styleattr)
-            if style == Style.NONE:
-                styleattr.value = line_height_str
-            elif style == Style.BOLD:
-                styleattr.value = bold + line_height_str
-            elif style == Style.ITALIC:
-                styleattr.value = italic + line_height_str
-            elif style == Style.BOLD | Style.ITALIC:
-                styleattr.value = bold_italic + line_height_str
-            elif style == Style.EMPTY:
-                # Empty whitespace line, for now let's just make it a halfline
-                css = get_css(tspan)
-                css["line-height"] = str(paragraph_gap_scale * line_height)
-                set_css(tspan, css)
+            match style:
+                case Style.NONE:
+                    styleattr.value = line_height_str
+                case Style.BOLD:
+                    set_css(tspan, font.bold | line_height_dict)
+                case Style.ITALIC:
+                    set_css(tspan, font.italic | line_height_dict)
+                case Style.BOLD | Style.ITALIC:
+                    set_css(tspan, font.bold_italic | line_height_dict)
+                case Style.EMPTY:
+                    # Empty whitespace line,
+                    # for now let's just make it a halfline
+                    set_css(
+                        tspan,
+                        {
+                            "line-height": str(
+                                paragraph_gap_scale * line_height
+                            )
+                        },
+                    )
             node.appendChild(tspan)
 
         clone = self._clone_and_split_tspans(txtnode, is_on_path=is_on_path)
