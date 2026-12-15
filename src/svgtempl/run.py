@@ -2,7 +2,7 @@ import tempfile
 
 from svgtempl.card import Card
 from svgtempl.file_util import (
-    get_import_template_paths,
+    get_import_template_docs,
     get_tempdir,
     import_from_path,
     load_page_face_template,
@@ -24,7 +24,7 @@ def run(args) -> int:
         template.name: load_template(template) for template in templates
     }
 
-    import_templates = get_import_template_paths(args.imports)
+    import_templates = get_import_template_docs(args.imports)
 
     # WIP: enable the use of several different templates that can be switched
     # between as needed.

@@ -1,6 +1,7 @@
 import importlib.util
 import sys
 
+from svgtempl import xml
 from svgtempl.xml import get_id
 from pathlib import Path
 from typing import Sequence
@@ -45,7 +46,7 @@ def load_template(template: Path) -> tuple[Path, str]:
     return template, doc.toxml()
 
 
-def get_import_template_paths(imports: list[Path]) -> dict[str, Document]:
+def get_import_template_docs(imports: list[Path]) -> dict[str, Document]:
     if imports is None:
         imports = []
     import_templates: dict[str, Document] = {}
@@ -72,6 +73,8 @@ def get_import_template_paths(imports: list[Path]) -> dict[str, Document]:
 
         for node in doc.getElementsByTagName("*"):
             node.setIdAttribute("id")
+
+        xml.doc_relative_paths_to_absolute(doc, template.parent)
 
         import_templates[template.name] = doc
 

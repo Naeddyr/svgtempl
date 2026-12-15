@@ -57,7 +57,7 @@ class Card:
         template_path, template_string = card_template
         self.path = template_path
         self.doc: Document = self.parse(template_string)
-        xml.relative_paths_to_absolute(self.doc, self.path)
+        xml.doc_relative_paths_to_absolute(self.doc, self.path.parent)
 
         root = self.doc.documentElement
         assert root is not None

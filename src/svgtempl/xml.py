@@ -22,7 +22,7 @@ URL_FUNC_RE = re.compile(r"\burl\(([^)]+)\)")
 
 UNIMPORTABLE_URL_STARTS = ("data:", "http://", "https://", "/")
 
-ABSOLUTE_URL_STARTS = ("data:", "http://", "https://", "/", "file://")
+ABSOLUTE_URL_STARTS = ("data:", "http://", "https://", "/", "file://", "#")
 
 
 def get_styles(node: Element, card_conv: float) -> FontStyle:
@@ -199,7 +199,7 @@ def find_reference_attributes(
     node: Element, filter: tuple[str, ...] = tuple()
 ) -> Generator[tuple[str, str], None, None]:
     for k, v in node.attributes.items():
-        if k == "href":
+        if k in ("href", "xlink:href"):
             v = v.strip()
             if v.startswith(filter):
                 continue
@@ -212,5 +212,31 @@ def find_reference_attributes(
                 yield k, ref
 
 
-def relative_paths_to_absolute(doc: Document, path: Path) -> None:
-    ...
+def doc_relative_paths_to_absolute(
+    doc: Document, base_path: Path
+) -> None:
+    for node in doc.getElementsByTagName("*"):
+        seen: set[str] = set()
+        for k, v in find_reference_attributes(
+            node, filter=ABSOLUTE_URL_STARTS
+        ):
+            if k in ("href", "xlink:href"):
+                node.setAttribute(k, rel_to_abs(base_path, v))
+            elif k not in seen:
+                seen.add(k)
+                parts = []
+                v = node.getAttribute(k).strip()
+                for i, p in enumerate(re.split(URL_FUNC_RE, v)):
+                    if i % 2 == 0:
+                        # Not a separator
+                        parts.append(p)
+                        continue
+                    elif p.startswith(ABSOLUTE_URL_STARTS):
+                        parts.append(f"url({p})")
+                        continue
+                    parts.append(f"url({rel_to_abs(base_path, p)})")
+                node.setAttribute(k, "".join(parts))
+
+
+def rel_to_abs(base: Path, path_end: str | Path) -> str:
+    return str((base / path_end).resolve())
