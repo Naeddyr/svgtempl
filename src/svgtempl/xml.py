@@ -1,4 +1,6 @@
+import re
 from collections import deque
+from pathlib import Path
 from typing import Generator, NamedTuple
 from xml.dom.minidom import Document, DocumentFragment, Element, Text
 
@@ -14,6 +16,13 @@ class FontStyle(NamedTuple):
     italic: CSSDict
     bold_italic: CSSDict
     size: float | None
+
+
+URL_FUNC_RE = re.compile(r"\burl\(([^)]+)\)")
+
+UNIMPORTABLE_URL_STARTS = ("data:", "http://", "https://", "/")
+
+ABSOLUTE_URL_STARTS = ("data:", "http://", "https://", "/", "file://")
 
 
 def get_styles(node: Element, card_conv: float) -> FontStyle:
@@ -184,3 +193,24 @@ def remove_soft_hyphens_except_at_linebreak(
                     countdowns.popleft()
             textnode.data = "".join(parts)
     return doc
+
+
+def find_reference_attributes(
+    node: Element, filter: tuple[str, ...] = tuple()
+) -> Generator[tuple[str, str], None, None]:
+    for k, v in node.attributes.items():
+        if k == "href":
+            v = v.strip()
+            if v.startswith(filter):
+                continue
+            yield k, v
+        else:
+            for ref in URL_FUNC_RE.findall(v):
+                ref = ref.strip()
+                if v.startswith(filter):
+                    continue
+                yield k, ref
+
+
+def relative_paths_to_absolute(doc: Document, path: Path) -> None:
+    ...

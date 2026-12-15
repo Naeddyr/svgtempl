@@ -1,4 +1,5 @@
 from argparse import Namespace
+from pathlib import Path
 from tempfile import _TemporaryFileWrapper
 from typing import Generator, NamedTuple, Protocol, TYPE_CHECKING
 from xml.dom.minidom import Document
@@ -12,7 +13,7 @@ class UserScript(Protocol):
     def __call__(
         self,
         data: Namespace,
-        card_templates: dict[str, str],
+        card_templates: dict[str, tuple[Path, str]],
         import_templates: dict[str, Document],
         inkproc: "InkscapeProcess",
         ink_communication_file: _TemporaryFileWrapper,

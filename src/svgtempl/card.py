@@ -40,7 +40,7 @@ class Card:
     def __init__(
         self,
         row_data: Namespace,
-        card_template: str,
+        card_template: tuple[Path, str],
         inkproc: InkscapeProcess,
         comm_file,
         args: Namespace,
@@ -53,7 +53,11 @@ class Card:
         # for some reason it seemed like the deepcopied DOM had some sort sort
         # of infinite cycle. We'll address this by just getting new copies
         # by reparsing.
-        self.doc: Document = self.parse(card_template)
+
+        template_path, template_string = card_template
+        self.path = template_path
+        self.doc: Document = self.parse(template_string)
+        xml.relative_paths_to_absolute(self.doc, self.path)
 
         root = self.doc.documentElement
         assert root is not None
@@ -135,6 +139,9 @@ class Card:
         self.working_layer_id = WORKING_LAYER_ID
 
         self.prepare_template()
+
+        # Initialize with get_defs() when needed
+        self.defs: str | None = None
 
     def prepare_template(self) -> None:
         # Add an empty g-element layer in the svg root element that can
@@ -559,32 +566,18 @@ class Card:
 
         # Handle href and url(#id)...
         for child in imported_node.getElementsByTagName("*"):
-            for k, v in child.attributes.items():
-                refs = []
-
-                if k == "href":
-                    found = [v]
-                else:
-                    found = URL_FUNC_RE.findall(v)
-
-                for ref in found:
-                    ref = ref.strip()
-                    if ref.startswith("data:"):
-                        continue
-                    if not ref.startswith("#"):
-                        raise Exception(
-                            f"""Trying to import something from a real
-                        file url {ref=}; please don't do that, it's
-                        difficult to program correctly.""".replace(
-                                "\n", " "
-                            ).replace("  ", " ")
-                        )
-                    refs.append(ref.removeprefix("#"))
-
-                if len(refs) > 0:
+            for k, v in xml.find_reference_attributes(
+                child, filter=xml.UNIMPORTABLE_URL_STARTS
+            ):
+                if not v.startswith("#"):
+                    continue
+                if self.defs is None:
                     defs_id = get_defs(self.doc)
-                    for ref in refs:
-                        self.import_from_doc(import_doc, ref, defs_id)
+                    self.defs = defs_id
+                else:
+                    defs_id = self.defs
+                v = v.removeprefix("#")
+                self.import_from_doc(import_doc, v, defs_id)
 
         return imported_node
 

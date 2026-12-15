@@ -1,15 +1,18 @@
 import tempfile
 
 from svgtempl.card import Card
-from svgtempl.file_util import get_tempdir, load_template, import_from_path
+from svgtempl.file_util import (
+    get_import_template_paths,
+    get_tempdir,
+    import_from_path,
+    load_page_face_template,
+    load_template,
+)
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.printer import print_cards
 from svgtempl.spreadsheet import Spreadsheet
-from svgtempl.xml import get_id
 from inspect import isgeneratorfunction
 from pathlib import Path
-from typing import Sequence
-from xml.dom.minidom import Document, parseString
 
 
 def run(args) -> int:
@@ -17,7 +20,7 @@ def run(args) -> int:
     if templates is None or len(templates) == 0:
         templates = [Path("template.svg")]
 
-    card_templates: dict[str, str] = {
+    card_templates: dict[str, tuple[Path, str]] = {
         template.name: load_template(template) for template in templates
     }
 
@@ -122,58 +125,3 @@ def run(args) -> int:
             )
 
     return 0
-
-
-def get_import_template_paths(imports: list[Path]) -> dict[str, Document]:
-    if imports is None:
-        imports = []
-    import_templates: dict[str, Document] = {}
-
-    for template in imports:
-        if not (template.is_file() and template.suffix == ".svg"):
-            raise ValueError(
-                "Please provide an SVG file as your import template: "
-                f"{template.name} is not SVG"
-            )
-        xmlstring = None
-        with open(template) as f:
-            xmlstring = f.read()
-        assert xmlstring is not None and xmlstring.strip() != ""
-
-        # Preprocess templates here
-
-        doc = parseString(xmlstring)
-        root = doc.documentElement
-        assert root is not None
-        doc_id = get_id(root)
-        if doc_id == "svg1":
-            root.setAttribute("id", template.name)
-
-        for node in doc.getElementsByTagName("*"):
-            node.setIdAttribute("id")
-
-        import_templates[template.name] = doc
-
-    return import_templates
-
-
-def load_page_face_template(
-    page_template_path: Path,
-    defaults: Sequence[str] = ("page-template.svg", "page_template.svg"),
-) -> str:
-    if page_template_path is None:
-        for p in defaults:
-            try_path = Path(p)
-            if try_path.is_file():
-                page_template_path = try_path
-                break
-
-    if not (
-        page_template_path.is_file() and page_template_path.suffix == ".svg"
-    ):
-        raise ValueError(
-            f"Page template {page_template_path.name} for "
-            f"printing should be .svg file"
-        )
-    with page_template_path.open() as f:
-        return f.read()
