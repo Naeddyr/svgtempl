@@ -26,7 +26,7 @@ STARTUP_CHECK = [
 
 class InkscapeProcess:
     def __init__(
-        self, svgfile: Path, card: Union["Card", None] = None
+        self, svgfile: Path | None = None, card: Union["Card", None] = None
     ) -> None:
         environ = copy(os.environ)
         environ["LC_ALL"] = "C"
@@ -49,7 +49,8 @@ class InkscapeProcess:
         self.units = Unit.PX
         self.conv = 1.0
         self._get_empty_prompt()
-        self.load(svgfile)
+        if svgfile is not None:
+            self.load(svgfile)
 
     def __del__(self) -> None:
         # self.action() will BLOCK on return if it tries to wait for messages,
