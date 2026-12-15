@@ -2,23 +2,14 @@ import re
 
 from argparse import Namespace
 from contextlib import contextmanager
+from pathlib import Path
 from svgtempl.inkscapeprocess import InkscapeProcess
 from svgtempl.selection import Selection
 from svgtempl.svg import center_point, get_defs, get_layer, extract_element
 from svgtempl.text import SOFT_HYPHEN, is_combining, Style
 from svgtempl.types import Dimensions
 from svgtempl.units import get_length, CONVERSIONS, Unit
-from svgtempl.xml import (
-    get_css,
-    get_id,
-    get_text,
-    remove_child_nodes,
-    remove_soft_hyphens_except_at_linebreak,
-    set_css,
-    set_id,
-    step_count_soft_hyphens_that_linebreak,
-    FontStyle,
-)
+from svgtempl import xml as xml
 from xml.dom.minidom import (
     Comment,
     Document,
@@ -35,8 +26,6 @@ TemplateFunction = Callable[..., "Selection"]
 ID_RE = re.compile(r"(.*svgtempl_)\d+")
 
 WORKING_LAYER_ID = "working_layer"
-
-URL_FUNC_RE = re.compile(r"\burl\(([^)]+)\)")
 
 
 def default_bracket_handler(m: re.Match) -> str:
@@ -160,7 +149,7 @@ class Card:
 
         layer = doc.createElement("g")
         root.appendChild(layer)
-        set_id(layer, WORKING_LAYER_ID)
+        xml.set_id(layer, WORKING_LAYER_ID)
         layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         self.tb_removed.add(WORKING_LAYER_ID)
 
@@ -304,7 +293,7 @@ class Card:
             if protect_tspans is True:
                 text_ids: list[str] = []
                 for text_el in self.doc.getElementsByTagName("text"):
-                    text_ids.append(get_id(text_el))
+                    text_ids.append(xml.get_id(text_el))
                 for text_id in text_ids:
                     self.replace_broken_tspans_with_old(old_doc, text_id)
 
@@ -317,7 +306,7 @@ class Card:
         self,
         txtnode: Element,
         spans: list[tuple[Style, str]],
-        font: FontStyle,
+        font: xml.FontStyle,
         paragraph_gap_scale=0.2,
     ) -> tuple[dict[str, str], Element | None]:
         # No recursion, all flat tspans
@@ -327,7 +316,7 @@ class Card:
 
         # Set text element's `line-height` to 0.0 so that we can have tspans
         # with line-heights smaller than the default 1.0
-        css = get_css(txtnode)
+        css = xml.get_css(txtnode)
 
         old_line_height = txtnode.getAttribute("data-old-line-height")
         if old_line_height != "":
@@ -340,7 +329,7 @@ class Card:
         line_height_str = f"line-height: {line_height}"
         line_height_dict = {"line-height": str(line_height)}
         css["line-height"] = "0.0"
-        set_css(txtnode, css)
+        xml.set_css(txtnode, css)
 
         # Check if there's a textPath child node; that's another layer between
         # the text element and tspans, so we move into the textPath if so
@@ -359,7 +348,7 @@ class Card:
             is_on_path = False
 
         # Empty old placeholder text from template
-        remove_child_nodes(node)
+        xml.remove_child_nodes(node)
 
         for style, text in spans:
             tspan = doc.createElement("tspan")
@@ -367,7 +356,7 @@ class Card:
             tspan.appendChild(t)
 
             bland_tspan_id = self.new_id("misc_add_tspan")
-            set_id(tspan, bland_tspan_id)
+            xml.set_id(tspan, bland_tspan_id)
 
             if style == Style.ICON:
                 # ICON GLYPH LOCATION
@@ -401,7 +390,7 @@ class Card:
                     # We can identify a glyph locations bookends by their
                     # suffixes
                     bookend_id = tspan_id + id_suffix
-                    set_id(bookend, bookend_id)
+                    xml.set_id(bookend, bookend_id)
                     bookends.append(bookend)
                 # Add a short tspan with a big glyph
                 t.data = "〇"
@@ -409,7 +398,7 @@ class Card:
                     "style",
                     "fill-opacity:0.0;stroke-opacity:0.0;" + line_height_str,
                 )
-                set_id(tspan, tspan_id)
+                xml.set_id(tspan, tspan_id)
 
                 # record id, and text should be icon id
                 ret[tspan_id] = text.strip()
@@ -424,15 +413,15 @@ class Card:
                 case Style.NONE:
                     styleattr.value = line_height_str
                 case Style.BOLD:
-                    set_css(tspan, font.bold | line_height_dict)
+                    xml.set_css(tspan, font.bold | line_height_dict)
                 case Style.ITALIC:
-                    set_css(tspan, font.italic | line_height_dict)
+                    xml.set_css(tspan, font.italic | line_height_dict)
                 case Style.BOLD | Style.ITALIC:
-                    set_css(tspan, font.bold_italic | line_height_dict)
+                    xml.set_css(tspan, font.bold_italic | line_height_dict)
                 case Style.EMPTY:
                     # Empty whitespace line,
                     # for now let's just make it a halfline
-                    set_css(
+                    xml.set_css(
                         tspan,
                         {
                             "line-height": str(
@@ -464,7 +453,7 @@ class Card:
 
         cursor_id = self.new_id("cursor")
         cursor = self.doc.createElement("rect")
-        set_id(cursor, cursor_id)
+        xml.set_id(cursor, cursor_id)
         cursor.setAttribute("style", "opacity:0.3;")
 
         cx = dim.x + dim.width / 2
@@ -493,8 +482,8 @@ class Card:
         assert doc is not None
         clone = original.cloneNode(deep=True)
         assert clone is not None
-        clone_id = get_id(clone) + "_clone"
-        set_id(clone, clone_id)
+        clone_id = xml.get_id(clone) + "_clone"
+        xml.set_id(clone, clone_id)
 
         if is_on_path is True:
             node = clone.childNodes[0]
@@ -516,12 +505,12 @@ class Card:
                 current = ""
                 newspan = tspan.cloneNode(False)
                 assert isinstance(newspan, Element)
-                set_id(newspan, self.new_id("clone_tspan"))
-                remove_child_nodes(newspan)
+                xml.set_id(newspan, self.new_id("clone_tspan"))
+                xml.remove_child_nodes(newspan)
                 newspan.appendChild(t)
                 new_tspans.append(newspan)
 
-        remove_child_nodes(node)
+        xml.remove_child_nodes(node)
 
         for i, tspan in enumerate(new_tspans):
             node.appendChild(tspan)
@@ -534,7 +523,7 @@ class Card:
         assert node is not None
         layer = self.doc.getElementById(layerid)
         assert layer is not None
-        assert self.doc.getElementById(get_id(node)) is not None
+        assert self.doc.getElementById(xml.get_id(node)) is not None
         imported_node = self.doc.importNode(node, deep=True)
         layer.appendChild(imported_node)
         return imported_node
@@ -544,7 +533,7 @@ class Card:
     ) -> Element:
         el = extract_element(import_doc, elid)
 
-        old_el = self.doc.getElementById(get_id(el))
+        old_el = self.doc.getElementById(xml.get_id(el))
 
         if (
             old_el is not None
@@ -613,7 +602,7 @@ class Card:
 
         imported_node.setIdAttribute("id")
         for el in imported_node.getElementsByTagName("*"):
-            if get_id(el):
+            if xml.get_id(el):
                 el.setIdAttribute("id")
 
         return imported_node
@@ -628,7 +617,7 @@ class Card:
             return
         new_container = self.doc.getElementById(elid)
         assert new_container is not None
-        remove_child_nodes(new_container)
+        xml.remove_child_nodes(new_container)
         for child in old_el.childNodes:
             if not isinstance(child, Element):
                 continue
@@ -637,7 +626,7 @@ class Card:
             new_container.appendChild(imported_child)
 
         for el in new_container.getElementsByTagName("*"):
-            if get_id(el):
+            if xml.get_id(el):
                 el.setIdAttribute("id")
 
     def make_layer(
@@ -646,7 +635,7 @@ class Card:
         root: Element | None = self.doc.documentElement
         assert root is not None
         layer = self.doc.createElement("g")
-        set_id(layer, layerid)
+        xml.set_id(layer, layerid)
         layer.setAttributeNS("inkscape", "inkscape:groupmode", "layer")
         if above_this is not None:
             before_this = above_this.nextSibling
@@ -662,7 +651,7 @@ class Card:
         doc = wl.ownerDocument
         assert doc is not None
 
-        text_css = get_css(node)
+        text_css = xml.get_css(node)
         shape_inside_id = (
             text_css["shape-inside"]
             .strip()
@@ -678,7 +667,7 @@ class Card:
         assert text_box is not None
         cursor = text_box.cloneNode(True)
         assert cursor is not None
-        set_id(cursor, cursor_id)
+        xml.set_id(cursor, cursor_id)
         cursor.setAttribute("style", "opacity:0.3;")
         self.tb_removed.add(cursor_id)
         cursor.setAttribute("transform", text_transform)
@@ -688,7 +677,7 @@ class Card:
         return cursor_id
 
     def add_hard_hyphens(self) -> None:
-        if not any(SOFT_HYPHEN in s.data for s in get_text(self.doc)):
+        if not any(SOFT_HYPHEN in s.data for s in xml.get_text(self.doc)):
             return
 
         old_doc = self.doc
@@ -698,13 +687,15 @@ class Card:
             pass
 
         # Find where soft hyphens matter after Inkscape refactored tspans
-        countdowns = step_count_soft_hyphens_that_linebreak(self.doc)
+        countdowns = xml.step_count_soft_hyphens_that_linebreak(self.doc)
 
         if len(countdowns) == 0 or countdowns[0] == 0:
             return
 
         # Remove soft-hyphens in the old SVG doc, except where they break lines
-        old_doc = remove_soft_hyphens_except_at_linebreak(old_doc, countdowns)
+        old_doc = xml.remove_soft_hyphens_except_at_linebreak(
+            old_doc, countdowns
+        )
 
         self.doc = old_doc
 
@@ -723,7 +714,7 @@ class Card:
             pass
 
         for element in self.doc.getElementsByTagName("text"):
-            for textnode in get_text(element):
+            for textnode in xml.get_text(element):
                 if SOFT_HYPHEN not in textnode.data:
                     continue
                 textnode.data = textnode.data.replace(SOFT_HYPHEN, "-")
@@ -732,10 +723,10 @@ class Card:
             # inkscape, and do not technically need `shape-inside`; this is
             # the pre-SVG2 behavior. HOWEVER, the added hyphens we will insert
             # WILL sometimes go outside these old boundaries, so beware.
-            css = get_css(element)
+            css = xml.get_css(element)
             if "shape-inside" in css:
                 del css["shape-inside"]
-                set_css(element, css)
+                xml.set_css(element, css)
 
     def out_of_bounds(self, dims: Dimensions) -> bool:
         # Something is out of bounds if its center point is out of bounds

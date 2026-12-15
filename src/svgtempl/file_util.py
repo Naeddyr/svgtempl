@@ -3,7 +3,8 @@ import sys
 
 from svgtempl.xml import get_id
 from pathlib import Path
-from xml.dom.minidom import parseString
+from typing import Sequence
+from xml.dom.minidom import Document, parseString
 
 
 def get_tempdir() -> str | None:
