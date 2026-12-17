@@ -37,7 +37,7 @@ class Spreadsheet:
 
         self.rows: list[RowNamespace] = [
             RowNamespace(**{k: v.data for k, v in row.items()})
-            for row in self.datacell_rows
+            for row in self.datacell_rows if len(row) > 0
         ]
         self.titles = tuple(x for x in self.titles if x)
 

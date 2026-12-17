@@ -504,7 +504,7 @@ class Selection:
                             continue
                         if t.data == "〇":
                             text.append("[ICON_PLACEHOLDER]")
-                        elif t.data == "\u200b":
+                        elif t.data == "\u200d":
                             text.append("[BOOKEND]")
                         else:
                             text.append(t.data)

@@ -377,15 +377,11 @@ class Card:
                 # they sandwich; we can use them to find rotations and
                 # calculate the size of the big glyph from its baseline to
                 # its center.
-                # Later: The left one is \u2060 so that it attaches to
-                # the middle-part when it would otherwise be left on the
-                # row above... this also brings down the previous word down
-                # to the next row.
                 tspan_id = self.new_id("cursor")
 
                 bookends = []
 
-                for char, id_suffix in (("\u2060", "_l"), ("\u200b", "_r")):
+                for char, id_suffix in (("\u200d", "_l"), ("\u200d", "_r")):
                     textnode = doc.createTextNode(char)
                     bookend = doc.createElement("tspan")
                     bookend.appendChild(textnode)
