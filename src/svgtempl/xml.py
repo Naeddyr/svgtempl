@@ -170,7 +170,7 @@ def step_count_soft_hyphens_that_linebreak(doc: Document) -> deque[int]:
             if textnode is None:
                 continue
             if textnode.data.endswith(SOFT_HYPHEN):
-                countdowns.append(current_count)
+                countdowns.append(current_count - 1)
                 current_count = 0
     return countdowns
 
@@ -180,17 +180,23 @@ def remove_soft_hyphens_except_at_linebreak(
 ) -> Document:
     for element in doc.getElementsByTagName("text"):
         for textnode in get_text(element):
-            if SOFT_HYPHEN not in textnode.data:
+            if len(countdowns) == 0:
+                textnode.data = textnode.data.replace(SOFT_HYPHEN, "")
                 continue
             parts: list[str] = []
-            for s in textnode.data.split(SOFT_HYPHEN):
+            splits = textnode.data.split(SOFT_HYPHEN)
+            if len(splits) <= 1:
+                continue
+            for s in splits[:-1]:
                 parts.append(s)
                 if len(countdowns) == 0:
                     continue
-                countdowns[0] += -1
                 if countdowns[0] == 0:
                     parts.append(SOFT_HYPHEN)
+                countdowns[0] -= 1
+                if countdowns[0] < 0:
                     countdowns.popleft()
+            parts.append(splits[-1])
             textnode.data = "".join(parts)
     return doc
 
@@ -212,9 +218,7 @@ def find_reference_attributes(
                 yield k, ref
 
 
-def doc_relative_paths_to_absolute(
-    doc: Document, base_path: Path
-) -> None:
+def doc_relative_paths_to_absolute(doc: Document, base_path: Path) -> None:
     for node in doc.getElementsByTagName("*"):
         seen: set[str] = set()
         for k, v in find_reference_attributes(
